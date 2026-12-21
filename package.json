@@ -11,6 +11,7 @@
   "scripts": {
     "index:build": "node scripts/build-index.mjs",
     "index:check": "node scripts/check-index.mjs",
+    "offline:build": "node scripts/build-offline-bundle.mjs",
     "check": "node scripts/check-index.mjs",
     "test": "node scripts/check-index.mjs"
   }

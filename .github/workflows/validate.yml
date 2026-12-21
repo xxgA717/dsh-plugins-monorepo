@@ -24,3 +24,5 @@ jobs:
           node-version: 22
       - name: Validate the pinned market index
         run: npm run check
+      - name: Build the portable offline bundle
+        run: npm run offline:build
