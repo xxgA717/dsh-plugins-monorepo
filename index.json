@@ -1,0 +1,272 @@
+{
+  "format": 1,
+  "title": {
+    "en": "xxgA717 DSH Plugin Collection",
+    "zh-cn": "xxgA717 的 DSH 插件集"
+  },
+  "description": {
+    "en": "Five DeepSeek Harness plugins for usage tracking, scheduled tasks, turn notifications, rich Weixin replies, and workspace defaults.",
+    "zh-cn": "收录 5 个 DeepSeek Harness 插件：学生福利状态栏、定时任务面板、任务邮件提醒、微信富文本渲染与工作区默认模型。"
+  },
+  "metadata": {
+    "categories": {
+      "usage": {
+        "title": {
+          "en": "Usage & perks",
+          "zh-cn": "用量与福利"
+        }
+      },
+      "productivity": {
+        "title": {
+          "en": "Productivity",
+          "zh-cn": "效率工具"
+        }
+      },
+      "notifications": {
+        "title": {
+          "en": "Notifications",
+          "zh-cn": "通知提醒"
+        }
+      },
+      "messaging": {
+        "title": {
+          "en": "Messaging",
+          "zh-cn": "消息增强"
+        }
+      },
+      "configuration": {
+        "title": {
+          "en": "Configuration",
+          "zh-cn": "配置增强"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "@local/dsh-student-perks",
+      "title": {
+        "en": "Student perks status bar",
+        "zh-cn": "学生福利状态栏"
+      },
+      "description": {
+        "en": "A persistent bottom status bar for Aliyun student coupons and balances, DeepSeek API balance, Antmass credits, and the current DeepSeek pricing window.",
+        "zh-cn": "在窗口底部常驻显示阿里云学生券与账户余额、DeepSeek API 余额、蚂蚁 mass 积分和当前 DeepSeek 计价时段。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlN0dWRlbnQgcGVya3MgYW5kIERlZXBTZWVrIGJhbGFuY2UiPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcng9IjE2IiBmaWxsPSIjMTIzMDVDIi8+CiAgPHBhdGggZD0iTTEzIDIwaDI3YTUgNSAwIDAgMSA1IDV2Mi41YTQuNSA0LjUgMCAwIDAgMCA5VjM5YTUgNSAwIDAgMS01IDVIMTNhNSA1IDAgMCAxLTUtNXYtMi41YTQuNSA0LjUgMCAwIDAgMC05VjI1YTUgNSAwIDAgMSA1LTV6IiBmaWxsPSIjRjNFM0MwIi8+CiAgPHBhdGggZD0iTTQwIDIyLjV2MTkiIHN0cm9rZT0iI0M5QTk2QSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1kYXNoYXJyYXk9IjIuNSAzLjUiLz4KICA8Y2lyY2xlIGN4PSIyMyIgY3k9IjMyIiByPSI5LjUiIGZpbGw9IiNFN0I0NEMiIHN0cm9rZT0iI0I5ODQyRiIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgPHBhdGggZD0iTTE5IDI3LjVsNCA1IDQtNU0yMyAzMi41VjM5TTE5LjUgMzQuNWg3IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNDMTIiIHN0cm9rZS13aWR0aD0iMi4xIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNDUgMjUuNWg0LjVNNDUgMzFoNC41TTQ1IDM2LjVoNC41IiBzdHJva2U9IiM4RkI2RTgiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+",
+      "author": "xxgA717",
+      "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-student-perks#readme",
+      "repository": {
+        "url": "https://github.com/xxgA717/dsh-plugins-monorepo",
+        "directory": "packages/dsh-student-perks"
+      },
+      "metadata": {
+        "category": "usage",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "cordis",
+          "aliyun",
+          "deepseek",
+          "antmass",
+          "antdigital",
+          "credits",
+          "balance",
+          "usage",
+          "billing"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.4.0",
+          "publishTimestamp": 1797863483,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
+            "commit": "3bac2277484b74bc6af09d06542b49e8e614e9ad",
+            "path": "packages/dsh-student-perks"
+          },
+          "engines": {}
+        }
+      ]
+    },
+    {
+      "name": "@local/dsh-task-board",
+      "title": {
+        "en": "Scheduled tasks board",
+        "zh-cn": "定时任务面板"
+      },
+      "description": {
+        "en": "Manage Windows scheduled tasks created by DSH and DSH internal scheduled tasks from one panel, including run, pause, resume, delete, batch actions, and delete-after-run.",
+        "zh-cn": "把 Windows 计划任务里由 DSH 创建的条目与 DSH 内部定时任务放在同一页，可运行、停用、启用、删除、新建，并支持任务完成后自动删除和批量操作。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IuWumuaXtuS7u+WKoemdouadvyI+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTQiIGZpbGw9IiMxZjI5MzciLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjMwIiByPSIxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjBhNWZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPgogIDxwYXRoIGQ9Ik0zMiAyMC41VjMwbDYuNSA0IiBmaWxsPSJub25lIiBzdHJva2U9IiM5M2M1ZmQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMjcuNSAzMC41bDMuMiAzLjQgNi40LTcuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzRkMzk5IiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iMTgiIHk9IjEzLjUiIHdpZHRoPSI4IiBoZWlnaHQ9IjMuNiIgcng9IjEuOCIgZmlsbD0iI2Y5ZmFmYiIvPgogIDxyZWN0IHg9IjM4IiB5PSIxMy41IiB3aWR0aD0iOCIgaGVpZ2h0PSIzLjYiIHJ4PSIxLjgiIGZpbGw9IiNmOWZhZmIiLz4KICA8cGF0aCBkPSJNMjAgNTBoMjQiIHN0cm9rZT0iIzljYTNhZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+",
+      "author": "xxgA717",
+      "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-task-board#readme",
+      "repository": {
+        "url": "https://github.com/xxgA717/dsh-plugins-monorepo",
+        "directory": "packages/dsh-task-board"
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "scheduled-tasks",
+          "windows-task-scheduler",
+          "powershell"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1797863483,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
+            "commit": "3bac2277484b74bc6af09d06542b49e8e614e9ad",
+            "path": "packages/dsh-task-board"
+          },
+          "engines": {}
+        }
+      ]
+    },
+    {
+      "name": "@local/dsh-task-mail-notifier",
+      "title": {
+        "en": "Task email notifier",
+        "zh-cn": "任务邮件提醒"
+      },
+      "description": {
+        "en": "Send an SMTP email when a DSH session turn finishes, with sidebar controls for mail reminders, IM-session mute, the whale completion chime, and sender settings.",
+        "zh-cn": "在 DSH 会话回合结束时通过 SMTP 发邮件到手机邮箱，侧边栏可开关邮件提醒、IM 会话免打扰与鲸鱼挂件完成语音，并可修改发信邮箱。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IuS7u+WKoeWujOaIkOmCruS7tuaPkOmGkiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzNiODJmNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI5MiIgaGVpZ2h0PSI5MiIgcng9IjIyIiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxyZWN0IHg9IjE3IiB5PSIyOSIgd2lkdGg9IjYyIiBoZWlnaHQ9IjQyIiByeD0iNyIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjk2Ii8+CiAgPHBhdGggZD0iTTE5IDM0LjUgNDggNTQuNSA3NyAzNC41IiBmaWxsPSJub25lIiBzdHJva2U9IiMxZDRlZDgiIHN0cm9rZS13aWR0aD0iNC4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI3NCIgY3k9IjcyIiByPSIxNSIgZmlsbD0iIzE2YTM0YSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiLz4KICA8cGF0aCBkPSJNNjcgNzIuMiA3MiA3Ny4yIDgxIDY3LjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0LjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4=",
+      "author": "xxgA717",
+      "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-task-mail-notifier#readme",
+      "repository": {
+        "url": "https://github.com/xxgA717/dsh-plugins-monorepo",
+        "directory": "packages/dsh-task-mail-notifier"
+      },
+      "metadata": {
+        "category": "notifications",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "cordis",
+          "smtp",
+          "email",
+          "notifier",
+          "task-notification"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.4.3",
+          "publishTimestamp": 1797863483,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
+            "commit": "3bac2277484b74bc6af09d06542b49e8e614e9ad",
+            "path": "packages/dsh-task-mail-notifier"
+          },
+          "engines": {}
+        }
+      ]
+    },
+    {
+      "name": "@local/dsh-weixin-rich",
+      "title": {
+        "en": "Weixin rich replies",
+        "zh-cn": "微信富文本渲染"
+      },
+      "description": {
+        "en": "Render LaTeX, tables, and code blocks in Weixin replies as a mobile-friendly PNG while keeping a Unicode plain-text fallback.",
+        "zh-cn": "把微信回答里的 LaTeX、表格和代码块渲染成适合手机查看的排版图，同时把正文降级为 Unicode 纯文本兜底。"
+      },
+      "author": "xxgA717",
+      "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-weixin-rich#readme",
+      "repository": {
+        "url": "https://github.com/xxgA717/dsh-plugins-monorepo",
+        "directory": "packages/dsh-weixin-rich"
+      },
+      "metadata": {
+        "category": "messaging",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "weixin",
+          "wechat",
+          "latex",
+          "mathml",
+          "markdown"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1797863483,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
+            "commit": "3bac2277484b74bc6af09d06542b49e8e614e9ad",
+            "path": "packages/dsh-weixin-rich"
+          },
+          "engines": {}
+        }
+      ]
+    },
+    {
+      "name": "dsh-workspace-model-defaults",
+      "title": {
+        "en": "Workspace model defaults",
+        "zh-cn": "工作区默认模型"
+      },
+      "description": {
+        "en": "Set an editable global default and per-workspace default model and reasoning effort for new DeepSeek Harness sessions.",
+        "zh-cn": "为每个工作区保存新会话的默认模型和推理等级，也可以直接在设置页调整全局默认，互不影响。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPHBhdGggZD0iTTMuNSA3LjVBMi41IDIuNSAwIDAgMSA2IDVoNGwyIDJoNmEyLjUgMi41IDAgMCAxIDIuNSAyLjV2N0EyLjUgMi41IDAgMCAxIDE4IDE5SDZhMi41IDIuNSAwIDAgMS0yLjUtMi41eiIvPgogIDxwYXRoIGQ9Ik0xMiAxMC4ybC45IDIuMSAyLjEuOS0yLjEuOS0uOSAyLjEtLjktMi4xLTIuMS0uOSAyLjEtLjl6Ii8+Cjwvc3ZnPgo=",
+      "author": "xxgA717",
+      "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-workspace-model-defaults#readme",
+      "repository": {
+        "url": "https://github.com/xxgA717/dsh-plugins-monorepo",
+        "directory": "packages/dsh-workspace-model-defaults"
+      },
+      "metadata": {
+        "category": "configuration",
+        "keywords": [
+          "dsh-plugin",
+          "workspace",
+          "model",
+          "reasoning-effort"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1797863483,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
+            "commit": "3bac2277484b74bc6af09d06542b49e8e614e9ad",
+            "path": "packages/dsh-workspace-model-defaults"
+          },
+          "engines": {}
+        }
+      ]
+    }
+  ]
+}
