@@ -1,0 +1,17 @@
+{
+  "name": "dsh-plugins-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "xxgA717's DeepSeek Harness plugin collection and DSH plugin market index.",
+  "license": "MIT",
+  "author": "xxgA717",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "index:build": "node scripts/build-index.mjs",
+    "index:check": "node scripts/check-index.mjs",
+    "check": "node scripts/check-index.mjs",
+    "test": "node scripts/check-index.mjs"
+  }
+}

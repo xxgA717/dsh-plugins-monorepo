@@ -1,0 +1,55 @@
+{
+  "name": "@local/dsh-weixin-rich",
+  "version": "1.1.0",
+  "type": "module",
+  "private": true,
+  "description": "微信（@xmanrui/dsh-im）回答里的 LaTeX / 表格 / 代码块：渲染成手机能看的排版图，并把正文降级成 Unicode 纯文本。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "weixin",
+    "wechat",
+    "latex",
+    "mathml",
+    "markdown"
+  ],
+  "author": "xxgA717",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxgA717/dsh-plugins-monorepo.git",
+    "directory": "packages/dsh-weixin-rich"
+  },
+  "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-weixin-rich#readme",
+  "bugs": {
+    "url": "https://github.com/xxgA717/dsh-plugins-monorepo/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./lib/render": "./lib/render.mjs",
+    "./lib/plain": "./lib/plain.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "cordis.patch.yml",
+    "scripts/",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "check": "node --check index.js",
+    "smoke": "node test/smoke.mjs",
+    "hook": "node test/hook.mjs",
+    "patch": "node scripts/patch-dsh-im.mjs",
+    "doctor": "node scripts/patch-dsh-im.mjs --check"
+  },
+  "license": "MIT"
+}

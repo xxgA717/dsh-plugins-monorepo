@@ -1,0 +1,32 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.smoke/*.json
+
+# ── 凭据隔离（由 dsh-plugins/scripts/add-plugin.mjs 自动维护，勿删）──
+# 状态文件、cookies、密钥一律不进仓库；面板里填的东西落在 $DSH_HOME 下。
+account.json
+*.account.json
+state.json
+*.state.json
+credentials.json
+credentials.yaml
+.credentials.yaml
+.credentials.yml
+cookies.json
+cookies.txt
+*.cookies.json
+*.cookie
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+.yarnrc.yml
+.pypirc
+.netrc
+.git-credentials

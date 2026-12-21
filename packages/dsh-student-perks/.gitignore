@@ -1,0 +1,33 @@
+# ── 凭据隔离（由 dsh-plugins/scripts/add-plugin.mjs 自动维护，勿删）──
+# 这个插件只读第三方账号的余额：阿里云 AccessKey、DeepSeek API Key、以及
+# 桌面版登录留下的账号会话 token。它们一律不进仓库：
+#   1) 面板里填的 → $DSH_HOME/student-perks/state.json（仓库外）
+#   2) 环境变量   → ALIBABA_CLOUD_ACCESS_KEY_ID / _SECRET、DEEPSEEK_API_KEY
+#   3) 账号会话   → $DSH_HOME/.credentials.yaml（DSH 自己的，仓库外）
+account.json
+*.account.json
+state.json
+*.state.json
+credentials.json
+credentials.yaml
+.credentials.yaml
+.credentials.yml
+cookies.json
+cookies.txt
+*.cookies.json
+*.cookie
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ── 常规 ──
+node_modules/
+dist/
+build/
+*.log
+.DS_Store
+Thumbs.db

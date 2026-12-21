@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Task mail notifier",
+    "description": "Mails you the outcome of every finished turn over SMTP, so your phone tells you when a task is done. Defaults to 163.com (smtp.163.com:465, implicit TLS) and accepts any SMTP relay through config. Each mail carries the status (completed / waiting on you / failed / token limit), the session title, model, duration, tool-call count, your original request, and the tail of the answer, so one glance is enough to decide whether to come back. A quiet window cancels the mail when you keep typing, a per-session cooldown and an hourly cap stop it from flooding you, and failed deliveries are retried then queued for the next start. The plugin only reads the session event stream: it registers no tool, changes no model request, and sends nothing beyond that mail.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}

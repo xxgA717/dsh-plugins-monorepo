@@ -1,0 +1,114 @@
+{
+  "repository": "xxgA717/dsh-plugins-monorepo",
+  "title": {
+    "en": "xxgA717 DSH Plugin Collection",
+    "zh-cn": "xxgA717 的 DSH 插件集"
+  },
+  "description": {
+    "en": "Five DeepSeek Harness plugins for usage tracking, scheduled tasks, turn notifications, rich Weixin replies, and workspace defaults.",
+    "zh-cn": "收录 5 个 DeepSeek Harness 插件：学生福利状态栏、定时任务面板、任务邮件提醒、微信富文本渲染与工作区默认模型。"
+  },
+  "categories": [
+    {
+      "id": "usage",
+      "title": {
+        "en": "Usage & perks",
+        "zh-cn": "用量与福利"
+      }
+    },
+    {
+      "id": "productivity",
+      "title": {
+        "en": "Productivity",
+        "zh-cn": "效率工具"
+      }
+    },
+    {
+      "id": "notifications",
+      "title": {
+        "en": "Notifications",
+        "zh-cn": "通知提醒"
+      }
+    },
+    {
+      "id": "messaging",
+      "title": {
+        "en": "Messaging",
+        "zh-cn": "消息增强"
+      }
+    },
+    {
+      "id": "configuration",
+      "title": {
+        "en": "Configuration",
+        "zh-cn": "配置增强"
+      }
+    }
+  ],
+  "plugins": [
+    {
+      "directory": "packages/dsh-student-perks",
+      "title": {
+        "en": "Student perks status bar",
+        "zh-cn": "学生福利状态栏"
+      },
+      "description": {
+        "en": "A persistent bottom status bar for Aliyun student coupons and balances, DeepSeek API balance, Antmass credits, and the current DeepSeek pricing window.",
+        "zh-cn": "在窗口底部常驻显示阿里云学生券与账户余额、DeepSeek API 余额、蚂蚁 mass 积分和当前 DeepSeek 计价时段。"
+      },
+      "category": "usage",
+      "icon": "icon.svg"
+    },
+    {
+      "directory": "packages/dsh-task-board",
+      "title": {
+        "en": "Scheduled tasks board",
+        "zh-cn": "定时任务面板"
+      },
+      "description": {
+        "en": "Manage Windows scheduled tasks created by DSH and DSH internal scheduled tasks from one panel, including run, pause, resume, delete, batch actions, and delete-after-run.",
+        "zh-cn": "把 Windows 计划任务里由 DSH 创建的条目与 DSH 内部定时任务放在同一页，可运行、停用、启用、删除、新建，并支持任务完成后自动删除和批量操作。"
+      },
+      "category": "productivity",
+      "icon": "docs/icon.svg"
+    },
+    {
+      "directory": "packages/dsh-task-mail-notifier",
+      "title": {
+        "en": "Task email notifier",
+        "zh-cn": "任务邮件提醒"
+      },
+      "description": {
+        "en": "Send an SMTP email when a DSH session turn finishes, with sidebar controls for mail reminders, IM-session mute, the whale completion chime, and sender settings.",
+        "zh-cn": "在 DSH 会话回合结束时通过 SMTP 发邮件到手机邮箱，侧边栏可开关邮件提醒、IM 会话免打扰与鲸鱼挂件完成语音，并可修改发信邮箱。"
+      },
+      "category": "notifications",
+      "icon": "icon.svg"
+    },
+    {
+      "directory": "packages/dsh-weixin-rich",
+      "title": {
+        "en": "Weixin rich replies",
+        "zh-cn": "微信富文本渲染"
+      },
+      "description": {
+        "en": "Render LaTeX, tables, and code blocks in Weixin replies as a mobile-friendly PNG while keeping a Unicode plain-text fallback.",
+        "zh-cn": "把微信回答里的 LaTeX、表格和代码块渲染成适合手机查看的排版图，同时把正文降级为 Unicode 纯文本兜底。"
+      },
+      "category": "messaging"
+    },
+    {
+      "directory": "packages/dsh-workspace-model-defaults",
+      "title": {
+        "en": "Workspace model defaults",
+        "zh-cn": "工作区默认模型"
+      },
+      "description": {
+        "en": "Set an editable global default and per-workspace default model and reasoning effort for new DeepSeek Harness sessions.",
+        "zh-cn": "为每个工作区保存新会话的默认模型和推理等级，也可以直接在设置页调整全局默认，互不影响。"
+      },
+      "category": "configuration",
+      "icon": "icon.svg"
+    }
+  ]
+}

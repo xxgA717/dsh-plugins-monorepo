@@ -1,0 +1,68 @@
+{
+  "name": "@local/dsh-student-perks",
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Bottom status bar for the Aliyun student coupon / account / cash / credit balance picker, the DeepSeek API balance, the Antmass credit balance, and the current DeepSeek peak/off-peak pricing window.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "aliyun",
+    "deepseek",
+    "antmass",
+    "antdigital",
+    "credits",
+    "balance",
+    "usage",
+    "billing"
+  ],
+  "author": "xxgA717",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxgA717/dsh-plugins-monorepo.git",
+    "directory": "packages/dsh-student-perks"
+  },
+  "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-student-perks#readme",
+  "bugs": {
+    "url": "https://github.com/xxgA717/dsh-plugins-monorepo/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./routes": "./routes.js",
+    "./aliyun": "./aliyun.js",
+    "./antmass": "./antmass.js",
+    "./antmass-login": "./antmass-login.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "routes.js",
+    "aliyun.js",
+    "antmass.js",
+    "antmass-login.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/host.test.js test/client.test.js test/aliyun.test.js test/antmass.test.js test/antmass-login.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "license": "MIT"
+}

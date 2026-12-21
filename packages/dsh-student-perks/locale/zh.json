@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "学生券、蚂蚁积分与余额",
+    "description": "窗口底部状态栏常驻四枚小胶囊：🎓 阿里云学生券与账户余额、🐜 蚂蚁 mass Token Plan 积分、💳 DeepSeek API 余额、🌙/☀️ DeepSeek 计价时段。点开面板可查看阿里云券与各项余额、切换主数字口径；查看蚂蚁 mass 剩余 / 总额 / 已用积分、套餐、最早到期与按量余额，并可通过专用浏览器窗口登录控制台或粘贴 Cookie；查看 DeepSeek 余额与更新时间，填入或更换 API Key。控制台 Cookie 只发送到 maas.antdigital.com；面板里保存的 Cookie 与密钥只存在本地状态文件，页面只回显保存项数或脱敏提示。停用插件后四枚胶囊和六个 /dsh-student-perks/*.json 端点一起消失，本地状态文件保留。"
+  }
+}

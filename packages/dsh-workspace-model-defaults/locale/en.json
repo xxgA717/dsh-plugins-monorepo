@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace model defaults",
+    "description": "Adjust the global default in settings and set a default model and reasoning effort for new sessions in each workspace."
+  }
+}

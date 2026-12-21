@@ -1,0 +1,65 @@
+{
+  "name": "@local/dsh-task-mail-notifier",
+  "version": "1.4.3",
+  "type": "module",
+  "description": "Sends an SMTP email to your phone whenever a DSH session turn finishes, with a sidebar switch for the mail reminder, for IM-session mute, for the whale task-end chime, and a form to change the sending mailbox.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "smtp",
+    "email",
+    "notifier",
+    "task-notification"
+  ],
+  "author": "xxgA717",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxgA717/dsh-plugins-monorepo.git",
+    "directory": "packages/dsh-task-mail-notifier"
+  },
+  "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-task-mail-notifier#readme",
+  "bugs": {
+    "url": "https://github.com/xxgA717/dsh-plugins-monorepo/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./compose": "./compose.js",
+    "./smtp": "./smtp.js",
+    "./control": "./control.js",
+    "./whale": "./whale.js",
+    "./account": "./account.js",
+    "./guide": "./guide.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "compose.js",
+    "smtp.js",
+    "control.js",
+    "whale.js",
+    "account.js",
+    "guide.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "tools",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "license": "MIT"
+}

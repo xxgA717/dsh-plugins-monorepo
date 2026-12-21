@@ -1,0 +1,46 @@
+{
+  "name": "@local/dsh-task-board",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "定时任务面板：把 Windows 计划任务里 DSH 建的条目和 DSH 内部定时任务放在同一页，可以运行、停用、启用、删除、新建，可按「任务完成后自动删除」收尾，也能多选批量暂停/删除。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "scheduled-tasks",
+    "windows-task-scheduler",
+    "powershell"
+  ],
+  "author": "xxgA717",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxgA717/dsh-plugins-monorepo.git",
+    "directory": "packages/dsh-task-board"
+  },
+  "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-task-board#readme",
+  "bugs": {
+    "url": "https://github.com/xxgA717/dsh-plugins-monorepo/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "ps/board.ps1",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,44 @@
+- insert:
+    - id: task-mail-notifier
+      name: '@local/dsh-task-mail-notifier'
+      config:
+        # 这个文件会跟着插件一起进仓库，所以这里不写账号、不写授权码。
+        #
+        # 凭据有两条路，任选其一：
+        #   1) 面板里填一次：侧边栏「✉️ 账号」→ 邮箱 / 授权码 / 收件人 → 保存。
+        #      落盘到 ~/.dsh/task-mail-notifier/account.json（0600，仓库外面），
+        #      启动时覆盖这里的默认值，换号不用改文件、不用重启。
+        #   2) 环境变量：把下面两行的注释去掉，启动前设好
+        #      DSH_MAIL_USER / DSH_MAIL_PASSWORD（也可用 *_File 指向一个文件）。
+        # userEnv: DSH_MAIL_USER
+        # passwordEnv: DSH_MAIL_PASSWORD
+
+        # 163 邮箱的 SMTP 提交服务：465 端口为隐式 TLS，密码处填「授权码」而不是登录密码。
+        host: smtp.163.com
+        port: 465
+        secure: true
+        fromName: DSH 任务提醒
+        # to 留空 = 发给自己（登录账号）。要发给别人就在这里写成列表。
+        to: []
+
+        # 哪些回合结束原因需要发信：completed / blocked / error / max-tokens / aborted / interrupted / forked
+        notifyOn:
+          - completed
+          - blocked
+          - error
+          - max-tokens
+        # 回合结束后先等 3 秒：这段时间内又开始了新回合，就认为任务还没结束，取消这封信。
+        settleMs: 3000
+        # 短于 4 秒的回合（闲聊、试探）不发信。
+        minTurnMs: 4000
+        # 同一会话 60 秒内不重复发信。
+        cooldownMs: 60000
+        # 所有会话合计每小时最多 12 封。
+        maxPerHour: 12
+        includePrompt: true
+        excerptChars: 600
+        # 子代理（subagent）的回合不单独发信，只发主会话。
+        includeSubagents: false
+        # 启动确认信：默认关。每次重启/重开界面都发一封等于刷屏。
+        notifyOnStart: false
+        dryRun: false
