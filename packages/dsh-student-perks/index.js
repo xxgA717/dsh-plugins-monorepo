@@ -12,6 +12,7 @@
  *   3. DeepSeek API 余额：`GET /user/balance` 官方接口，需要平台 API Key。
  *      Key 的来源顺序是 面板里填的 → 配置 apiKey → 环境变量 apiKeyEnv →
  *      .credentials.yaml 的 refs[credentialsRef]。
+ *   4. 蚂蚁数科官方模型用量：用服务账号 AK/SK 签 OpenAPI 请求；它独立于积分 Cookie。
  *
  * 落盘只有一个文件：$DSH_HOME/student-perks/state.json（原子写）。
  * 明文 Key / AccessKey / 控制台 Cookie 只写在这个本地文件里，HTTP 响应只回脱敏提示。
@@ -31,6 +32,12 @@ import {
   fetchAntCredits,
   normalizeAntCookie,
 } from './antmass.js'
+import {
+  ANTDIGITAL_KEY_ID_ENV,
+  ANTDIGITAL_KEY_SECRET_ENV,
+  ANTDIGITAL_OPENAPI_GATEWAY,
+  fetchAntUsage,
+} from './antmass-openapi.js'
 import { createAntLogin, defaultAntLoginProfileDir } from './antmass-login.js'
 import { registerRoutes } from './routes.js'
 
@@ -101,6 +108,13 @@ export function normalizeConfig(raw) {
     antCookieRef: pickText(source.antCookieRef, ANTDIGITAL_CONSOLE_COOKIE_REF),
     antBaseUrl: pickText(source.antBaseUrl, ANTMASS_BASE_URL).replace(/\/+$/, ''),
     antLoginProfileDir: pickText(source.antLoginProfileDir, defaultAntLoginProfileDir()),
+    // 官方开放平台用量查询（不是积分接口）：服务账号 AK/SK，独立于上面的控制台 Cookie。
+    antAccessKeyId: pickText(source.antAccessKeyId, ''),
+    antAccessKeySecret: pickText(source.antAccessKeySecret, ''),
+    antKeyIdEnv: pickText(source.antKeyIdEnv, ANTDIGITAL_KEY_ID_ENV),
+    antKeySecretEnv: pickText(source.antKeySecretEnv, ANTDIGITAL_KEY_SECRET_ENV),
+    antKeyIdRef: pickText(source.antKeyIdRef, ANTDIGITAL_KEY_ID_ENV),
+    antKeySecretRef: pickText(source.antKeySecretRef, ANTDIGITAL_KEY_SECRET_ENV),
     refreshMs: clampNumber(source.refreshMs, 300_000, 30_000, 86_400_000),
     timeoutMs: clampNumber(source.timeoutMs, 15_000, 1_000, 120_000),
     autoRefresh: source.autoRefresh !== false,
@@ -206,6 +220,66 @@ export function sanitizeAntmass(raw) {
   }
 }
 
+/**
+ * 服务账号 AK/SK 与已知道 API Key ID。ID 不是明文 API Key；快照只返回 AK 的脱敏提示。
+ * @returns {{ accessKeyId: string, accessKeySecret: string, tokens: Array<{id: string, name: string}>, updatedAt: number | null }} 干净的官方用量配置。
+ */
+export function sanitizeAntUsage(raw) {
+  const source = raw !== null && typeof raw === 'object' ? raw : {}
+  const seen = new Set()
+  const tokens = []
+  for (const item of Array.isArray(source.tokens) ? source.tokens : []) {
+    if (item === null || typeof item !== 'object') continue
+    const id = pickText(item.id, '')
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(id) || seen.has(id)) continue
+    seen.add(id)
+    tokens.push({ id, name: pickText(item.name, id).slice(0, 120) })
+    if (tokens.length >= 100) break
+  }
+  return {
+    accessKeyId: pickText(source.accessKeyId, ''),
+    accessKeySecret: pickText(source.accessKeySecret, ''),
+    tokens,
+    updatedAt: Number.isFinite(Number(source.updatedAt)) && Number(source.updatedAt) > 0 ? Number(source.updatedAt) : null,
+  }
+}
+
+function sanitizeUsageTotals(raw) {
+  const source = raw !== null && typeof raw === 'object' ? raw : {}
+  const count = (value) => {
+    const number = Number(value)
+    return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0
+  }
+  return {
+    totalCalls: count(source.totalCalls),
+    totalTokens: count(source.totalTokens),
+    inputTokens: count(source.inputTokens),
+    outputTokens: count(source.outputTokens),
+    cacheTokens: count(source.cacheTokens),
+  }
+}
+
+/**
+ * 官方模型用量缓存：只有 Token / 调用次数，不混入积分、金额或到期日。
+ * @returns {object | null} 干净的用量缓存。
+ */
+export function sanitizeAntUsageCache(raw) {
+  if (raw === null || typeof raw !== 'object') return null
+  const timestamp = (value) => (Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : 0)
+  const keys = (Array.isArray(raw.keys) ? raw.keys : [])
+    .filter((item) => item !== null && typeof item === 'object')
+    .slice(0, 100)
+    .map((item) => ({ name: pickText(item.name, 'API Key').slice(0, 120), ...sanitizeUsageTotals(item) }))
+  return {
+    at: timestamp(raw.at),
+    periodStart: timestamp(raw.periodStart),
+    periodEnd: timestamp(raw.periodEnd),
+    totals: sanitizeUsageTotals(raw.totals),
+    keys,
+    error: pickText(raw.error, null),
+  }
+}
+
 /** @returns {{ remaining: number, total: number, consumed: number, usedPercent?: number, expiresAt?: string } | null} 干净的积分缓存。 */
 function sanitizeAntCredits(raw) {
   if (raw === null || typeof raw !== 'object') return null
@@ -240,6 +314,7 @@ export function sanitizeAntCache(raw) {
     credits: sanitizeAntCredits(raw.credits),
     balance: sanitizeAntBalance(raw.balance),
     error: pickText(raw.error, null),
+    errorCode: pickText(raw.errorCode, null),
   }
 }
 
@@ -288,12 +363,18 @@ export const ALIYUN_METRICS = ['coupon', 'available', 'cash', 'credit']
 
 /**
  * 面板偏好（纯展示选择，丢了也只是回到默认）。
- * @returns {{ aliyunMetric: string }} 干净的偏好。
+ * @returns {{ aliyunMetric: string, balances: { deepseek: boolean, aliyun: boolean, antmass: boolean } }} 干净的偏好。
  */
 export function sanitizePrefs(raw) {
   const source = raw !== null && typeof raw === 'object' ? raw : {}
+  const balances = source.balances !== null && typeof source.balances === 'object' ? source.balances : {}
   return {
     aliyunMetric: ALIYUN_METRICS.includes(source.aliyunMetric) ? source.aliyunMetric : 'coupon',
+    balances: {
+      deepseek: typeof balances.deepseek === 'boolean' ? balances.deepseek : true,
+      aliyun: typeof balances.aliyun === 'boolean' ? balances.aliyun : true,
+      antmass: typeof balances.antmass === 'boolean' ? balances.antmass : true,
+    },
   }
 }
 
@@ -306,6 +387,8 @@ export function emptyState() {
     aliyunCache: null,
     antmass: sanitizeAntmass(null),
     antmassCache: null,
+    antUsage: sanitizeAntUsage(null),
+    antUsageCache: null,
     deepseek: sanitizeDeepseek(null),
     cache: null,
     prefs: sanitizePrefs(null),
@@ -326,6 +409,8 @@ export function mergeState(raw) {
     aliyunCache: sanitizeAliyunCache(raw.aliyunCache),
     antmass: sanitizeAntmass(raw.antmass),
     antmassCache: sanitizeAntCache(raw.antmassCache),
+    antUsage: sanitizeAntUsage(raw.antUsage),
+    antUsageCache: sanitizeAntUsageCache(raw.antUsageCache),
     deepseek: sanitizeDeepseek(raw.deepseek),
     cache: sanitizeCache(raw.cache),
     prefs: sanitizePrefs(raw.prefs),
@@ -631,6 +716,32 @@ export function resolveAntmass({ state, cfg }) {
   return { cookie: '', source: null }
 }
 
+/**
+ * 蚂蚁数科官方 OpenAPI 的服务账号 AK/SK：状态 → 配置 → 环境变量 → credentials refs。
+ * 只读取服务账号凭证；与控制台 Cookie、模型调用 API Key 都是不同的凭据。
+ * @param {{ state: object, cfg: object }} input - 当前状态与配置。
+ * @returns {{ accessKeyId: string, accessKeySecret: string, source: 'state' | 'config' | 'env' | 'credentials' | null }} 命中的凭据。
+ */
+export function resolveAntUsageCreds({ state, cfg }) {
+  const stored = state?.antUsage ?? {}
+  const candidates = [
+    { id: stored.accessKeyId, secret: stored.accessKeySecret, source: 'state' },
+    { id: cfg.antAccessKeyId, secret: cfg.antAccessKeySecret, source: 'config' },
+    { id: process.env[cfg.antKeyIdEnv], secret: process.env[cfg.antKeySecretEnv], source: 'env' },
+    {
+      id: readCredentialRef(cfg.credentialsFile, cfg.antKeyIdRef) ?? '',
+      secret: readCredentialRef(cfg.credentialsFile, cfg.antKeySecretRef) ?? '',
+      source: 'credentials',
+    },
+  ]
+  for (const candidate of candidates) {
+    const accessKeyId = pickText(candidate.id, '')
+    const accessKeySecret = pickText(candidate.secret, '')
+    if (accessKeyId !== '' && accessKeySecret !== '') return { accessKeyId, accessKeySecret, source: candidate.source }
+  }
+  return { accessKeyId: '', accessKeySecret: '', source: null }
+}
+
 // ── DeepSeek 余额 ───────────────────────────────────────────────────
 
 /**
@@ -749,7 +860,9 @@ export function createHost(cfg, options = {}) {
   let disposed = false
   let inFlight = null
   let antLogin = null
+  let started = false
   let antGeneration = 0
+  let antUsageGeneration = 0
 
   const persist = () => {
     const snapshotOfState = state
@@ -762,15 +875,20 @@ export function createHost(cfg, options = {}) {
   const currentDeepseek = () => resolveDeepseek({ state, cfg })
   const currentAliyunCreds = () => resolveAliyunCreds({ state, cfg })
   const currentAntmass = () => resolveAntmass({ state, cfg })
+  const currentAntUsage = () => resolveAntUsageCreds({ state, cfg })
 
   const snapshot = (now = Date.now()) => {
     const balance = currentDeepseek()
     const creds = currentAliyunCreds()
     const ant = currentAntmass()
+    const antUsage = currentAntUsage()
     const cache = state.cache
     const antCache = state.antmassCache
+    const usageCache = state.antUsageCache
     const configured = balance.mode !== null
     const antConfigured = ant.cookie !== ''
+    const errorCode = antCache?.errorCode ?? null
+    const sessionExpired = errorCode === 'cookie-invalid'
     return {
       ok: true,
       aliyun: buildAliyunView({ aliyun: state.aliyun, cache: state.aliyunCache, cfg, creds, now }),
@@ -783,8 +901,23 @@ export function createHost(cfg, options = {}) {
         balance: antCache?.balance ?? null,
         refreshedAt: antCache?.at ? antCache.at : null,
         error: antCache?.error ?? null,
+        errorCode,
+        sessionExpired,
         stale: antCache?.at ? now - antCache.at >= cfg.refreshMs : true,
         login: antLogin?.snapshot() ?? { active: false, state: 'idle' },
+      },
+      antUsage: {
+        configured: antUsage.source !== null,
+        keyHint: keyHint(antUsage.accessKeyId),
+        keySource: antUsage.source,
+        tokens: state.antUsage.tokens.map((token) => ({ name: token.name })),
+        totals: usageCache?.totals ?? null,
+        keys: usageCache?.keys ?? [],
+        periodStart: usageCache?.periodStart || null,
+        periodEnd: usageCache?.periodEnd || null,
+        refreshedAt: usageCache?.at ? usageCache.at : null,
+        error: usageCache?.error ?? null,
+        stale: usageCache?.at ? now - usageCache.at >= cfg.refreshMs : true,
       },
       deepseek: {
         configured,
@@ -869,17 +1002,60 @@ export function createHost(cfg, options = {}) {
         credits: result.credits,
         balance: result.balance ?? null,
         error: null,
+        errorCode: null,
       }
       if (disposed !== true) info(`student-perks: 蚂蚁 mass 积分已更新 → ${String(result.credits.remaining)} / ${String(result.credits.total)}`)
     } catch (error) {
       if (generation !== antGeneration) return
-      state.antmassCache = { ...previous, error: String(error?.message ?? error) }
+      const errorCode = typeof error?.code === 'string' ? error.code : 'error'
+      state.antmassCache = { ...previous, error: String(error?.message ?? error), errorCode }
       if (disposed !== true) warn(`student-perks: 蚂蚁 mass 积分查询失败：${String(error?.message ?? error)}`)
     }
   }
 
   /**
-   * 刷新：三个数据源互不牵连，谁没配就跳过谁，谁没过期就不重打。
+   * 官方 antdigital.dtmaas.apikey.usage.query：服务账号 AK/SK 签名的模型用量。
+   * 与控制台积分完全隔离：Cookie 只帮助发现 token ID，失效时仍用已保存 ID 查官方接口。
+   */
+  const refreshAntUsage = async (creds, cookie, generation) => {
+    const previous = state.antUsageCache ?? { at: 0, periodStart: 0, periodEnd: 0, totals: null, keys: [], error: null }
+    try {
+      const result = await fetchAntUsage({
+        accessKeyId: creds.accessKeyId,
+        accessKeySecret: creds.accessKeySecret,
+        tokens: state.antUsage.tokens,
+        cookie,
+        timeoutMs: cfg.timeoutMs,
+        fetchImpl: options.fetchImpl,
+        baseUrl: cfg.antBaseUrl,
+        gatewayUrl: options.antGatewayUrl ?? ANTDIGITAL_OPENAPI_GATEWAY,
+      })
+      if (generation !== antUsageGeneration) return
+      if (result.tokens.length > 0) {
+        state.antUsage = sanitizeAntUsage({ ...state.antUsage, tokens: result.tokens, updatedAt: Date.now() })
+      }
+      const partialError = result.errors.length > 0 ? `部分 API Key 查询失败：${result.errors.join('；')}` : null
+      state.antUsageCache = sanitizeAntUsageCache({
+        at: result.at,
+        periodStart: result.periodStart,
+        periodEnd: result.periodEnd,
+        totals: result.totals,
+        keys: result.keys,
+        error: partialError,
+      })
+      if (disposed !== true) {
+        info(`student-perks: 蚂蚁数科官方用量已更新 → ${String(result.totals.totalCalls)} 次调用 / ${String(result.totals.totalTokens)} tokens（${String(result.keys.length)} 个 API Key）`)
+        if (partialError !== null) warn(`student-perks: ${partialError}`)
+      }
+    } catch (error) {
+      if (generation !== antUsageGeneration) return
+      state.antUsageCache = { ...previous, error: String(error?.message ?? error) }
+      if (disposed !== true) warn(`student-perks: 蚂蚁数科官方用量查询失败：${String(error?.message ?? error)}`)
+    }
+  }
+
+  /**
+   * 刷新：四个数据源互不牵连，谁没配就跳过谁，谁没过期就不重打。
    * @param {{ force?: boolean }} [input] - force 时忽略缓存。
    */
   const refresh = async ({ force = false } = {}) => {
@@ -897,27 +1073,34 @@ export function createHost(cfg, options = {}) {
     const balance = currentDeepseek()
     const creds = currentAliyunCreds()
     const ant = currentAntmass()
+    const antUsage = currentAntUsage()
     const dsCache = state.cache
     const alCache = state.aliyunCache
     const antCache = state.antmassCache
+    const antUsageCache = state.antUsageCache
     const dsFresh = dsCache !== null && dsCache.at > 0 && now - dsCache.at < cfg.refreshMs && dsCache.error === null
     const alFresh = alCache !== null && alCache.at > 0 && now - alCache.at < cfg.refreshMs && alCache.error === null
     const antFresh = antCache !== null && antCache.at > 0 && now - antCache.at < cfg.refreshMs && antCache.error === null
-    const wantDeepseek = force === true || !dsFresh
-    const wantAliyun = force === true || !alFresh
-    const wantAnt = force === true || !antFresh
-    if (wantDeepseek !== true && wantAliyun !== true && wantAnt !== true) return snapshot(now)
+    const antUsageFresh = antUsageCache !== null && antUsageCache.at > 0 && now - antUsageCache.at < cfg.refreshMs && antUsageCache.error === null
+    // 显示开关由宿主强制生效：即使绕过界面直接 POST refresh，也不会查已关闭的来源。
+    const wantDeepseek = (force === true || !dsFresh) && state.prefs.balances.deepseek
+    const wantAliyun = (force === true || !alFresh) && state.prefs.balances.aliyun
+    const wantAnt = (force === true || !antFresh) && state.prefs.balances.antmass
+    const wantAntUsage = antUsage.source !== null && (force === true || !antUsageFresh)
+    if (wantDeepseek !== true && wantAliyun !== true && wantAnt !== true && wantAntUsage !== true) return snapshot(now)
 
-    if (force === true && balance.mode === null) {
+    if (force === true && wantDeepseek === true && balance.mode === null) {
       state.cache = { ...(state.cache ?? sanitizeCache(null)), error: '没找到 DeepSeek 凭据：填一个开放平台 API Key，或登录桌面版 DeepSeek 账号' }
     }
 
     const generation = antGeneration
+    const usageGeneration = antUsageGeneration
     const task = (async () => {
       const tasks = []
       if (wantDeepseek === true && balance.mode !== null) tasks.push(refreshBalance(balance))
       if (wantAliyun === true && creds.accessKeyId !== '' && creds.accessKeySecret !== '') tasks.push(refreshCoupons(creds))
       if (wantAnt === true && ant.cookie !== '') tasks.push(refreshAntCredits(ant.cookie, generation))
+      if (wantAntUsage === true) tasks.push(refreshAntUsage(antUsage, ant.cookie, usageGeneration))
       try {
         await Promise.all(tasks)
         await persist()
@@ -1025,9 +1208,103 @@ export function createHost(cfg, options = {}) {
         antGeneration += 1
       }
       await persist()
-      if (next !== '') return refresh({ force: true })
+      if (next !== '') {
+        return refresh({ force: true })
+      }
       return snapshot()
     }
+    return snapshot()
+  }
+
+  /**
+   * 修改余额显示偏好。只改开关，不在这里发起网络请求；重新显示后由刷新逻辑补查。
+   * @param {{ balances?: { deepseek?: boolean, aliyun?: boolean, antmass?: boolean } }} patch
+   */
+  const setPrefs = async (patch) => {
+    if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('patch 需要对象')
+    if ('balances' in patch) {
+      if (patch.balances === null || typeof patch.balances !== 'object' || Array.isArray(patch.balances)) {
+        throw new Error('balances 需要对象')
+      }
+      for (const name of ['deepseek', 'aliyun', 'antmass']) {
+        if (name in patch.balances && typeof patch.balances[name] !== 'boolean') {
+          throw new Error(`balances.${name} 需要布尔值`)
+        }
+      }
+      state.prefs = sanitizePrefs({
+        ...state.prefs,
+        balances: { ...state.prefs.balances, ...patch.balances },
+      })
+    }
+    await persist()
+    return snapshot()
+  }
+
+  /**
+   * 保存 / 替换 / 清除官方 OpenAPI 的服务账号 AK/SK 与可选 API Key ID。
+   * tokenIds 省略表示保留；空串 / [] / null 表示清空。凭据或 ID 更改后丢弃旧用量缓存。
+   * @param {{ accessKeyId?: string | null, accessKeySecret?: string | null, tokenIds?: string | string[] | null }} patch
+   */
+  const setAntUsage = async (patch) => {
+    if (patch === null || typeof patch !== 'object') throw new Error('patch 需要对象')
+    const next = { ...state.antUsage, tokens: state.antUsage.tokens.map((token) => ({ ...token })) }
+    let changed = false
+    for (const field of ['accessKeyId', 'accessKeySecret']) {
+      if (!(field in patch)) continue
+      const max = field === 'accessKeyId' ? 256 : MAX_KEY_CHARS
+      let value
+      if (patch[field] === null || patch[field] === '') value = ''
+      else if (typeof patch[field] === 'string') {
+        value = patch[field].trim()
+        if (value.length > max) throw new Error(`${field} 长度不能超过 ${String(max)} 字符`)
+      } else throw new Error(`${field} 需要字符串或 null`)
+      if (value !== next[field]) {
+        next[field] = value
+        changed = true
+      }
+    }
+    if ('tokenIds' in patch) {
+      const raw = patch.tokenIds
+      let ids = []
+      if (raw === null || raw === '') ids = []
+      else if (typeof raw === 'string') ids = raw.split(/[\s,，;；]+/).map((item) => item.trim()).filter(Boolean)
+      else if (Array.isArray(raw)) ids = raw.map((item) => {
+        if (typeof item === 'string') return item.trim()
+        if (item !== null && typeof item === 'object' && typeof item.id === 'string') {
+          const id = item.id.trim()
+          const name = pickText(item.name, id).slice(0, 120)
+          return { id, name }
+        }
+        throw new Error('tokenIds 数组只能包含 ID 字符串或 { id, name }')
+      })
+      else throw new Error('tokenIds 需要字符串、字符串数组或 null')
+      if (ids.length > 100) throw new Error('tokenIds 最多保存 100 个 API Key ID')
+      const known = new Map(state.antUsage.tokens.map((token) => [token.id, token.name]))
+      const tokens = []
+      const seen = new Set()
+      for (const item of ids) {
+        const id = typeof item === 'string' ? item : item.id
+        if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(id)) {
+          throw new Error('API Key ID 格式不对：应填写 API Key 页面里 token-… 形式的 ID，不是明文 API Key')
+        }
+        if (seen.has(id)) continue
+        seen.add(id)
+        const name = typeof item === 'string' ? (known.get(id) ?? id) : item.name
+        tokens.push({ id, name })
+      }
+      const beforeIds = next.tokens.map((token) => token.id).join('\n')
+      const afterIds = tokens.map((token) => token.id).join('\n')
+      next.tokens = tokens
+      if (beforeIds !== afterIds) changed = true
+    }
+    if (changed === true) {
+      state.antUsage = sanitizeAntUsage({ ...next, updatedAt: Date.now() })
+      state.antUsageCache = null
+      antUsageGeneration += 1
+    }
+    await persist()
+    const creds = currentAntUsage()
+    if (changed === true && creds.source !== null) return refresh({ force: true })
     return snapshot()
   }
 
@@ -1043,15 +1320,17 @@ export function createHost(cfg, options = {}) {
 
   const start = () => {
     if (cfg.autoRefresh !== true) return
+    started = true
     void refresh()
   }
 
   const stop = () => {
     disposed = true
+    started = false
     antLogin.stop()
   }
 
-  const startAntLogin = () => {
+  const startAntLogin = async () => {
     antLogin.start()
     return snapshot()
   }
@@ -1061,7 +1340,7 @@ export function createHost(cfg, options = {}) {
     return snapshot()
   }
 
-  return { cfg, snapshot, refresh, setDeepseek, setAliyun, setAntmass, startAntLogin, cancelAntLogin, start, stop }
+  return { cfg, snapshot, refresh, setDeepseek, setAliyun, setAntmass, setAntUsage, setPrefs, startAntLogin, cancelAntLogin, start, stop }
 }
 
 /**

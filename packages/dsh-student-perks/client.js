@@ -2,13 +2,13 @@
  * dsh-student-perks — Client half。
  *
  * 常驻在窗口最底部状态栏（`shell.bottom`，root 作用域，布局让出的一行）的小胶囊：
- *   🎓 剩 ¥169.48    🐜 积分 5683.22    💳 ¥0.00    🌙 谷期 剩 13h04m
+ *   🎓 剩 ¥169.48    🐜 Tokens 55.5M    💳 ¥0.00    🌙 谷期 剩 13h04m
  * 不挂在会话里 —— 新建对话、空会话、插件页里都还在。
  * 第三枚是 DeepSeek 的计价时段：高峰价（红）与空闲价（绿），带当前时段的倒计时；
  * 时段按北京时间本地算，不额外打任何接口。
  * 点一下就弹出一个面板：阿里云券/账户余额（BssOpenApi 自动查，没配 AccessKey
- * 时退回手动记账）、蚂蚁 mass Token Plan 积分（控制台 Cookie 或一键登录）以及
- * DeepSeek 官方余额（总额 / 赠金 / 充值）。数字由宿主侧
+ * 时退回手动记账）、蚂蚁数科（一个区块内同时显示官方模型 Token 用量与仍有效的
+ * mass 积分；面板只配置服务账号 AK/SK）以及 DeepSeek 官方余额（总额 / 赠金 / 充值）。数字由宿主侧
  * 的端点提供：每 15 秒轮询一次快照，发现缓存过期就自动让宿主重查一次，
  * 面板里的「刷新」只是立刻重查、不用等这一轮。
  *
@@ -35,8 +35,8 @@ window.__ModuleLoader__.load({
     const REFRESH_URL = '/dsh-student-perks/refresh.json'
     const DEEPSEEK_URL = '/dsh-student-perks/deepseek.json'
     const ALIYUN_URL = '/dsh-student-perks/aliyun.json'
-    const ANTMASS_URL = '/dsh-student-perks/antmass.json'
-    const ANT_LOGIN_URL = '/dsh-student-perks/antmass-login.json'
+    const ANT_USAGE_URL = '/dsh-student-perks/antmass-usage.json'
+    const PREFS_URL = '/dsh-student-perks/prefs.json'
     const POLL_MS = 15_000
     // 缓存过期时自动补刷的最小间隔：轮询比这快也不会连环打宿主。
     const AUTO_REFRESH_MIN_MS = 20_000
@@ -49,7 +49,22 @@ window.__ModuleLoader__.load({
 
     const DICTIONARIES = {
       en: {
-        'entry.title': 'Aliyun student coupon, Ant mass credits and DeepSeek balance — click for details',
+        'entry.title': 'Aliyun student coupon, Ant Digital usage and credits, and DeepSeek balance — click for details',
+        'settings.nav': 'Balance lookup',
+        'settings.title': 'Balance display',
+        'settings.lead': 'Choose which balances appear in the bottom bar and the balance panel. Preferences stay on this device.',
+        'settings.enabled': '{count} of 3 shown',
+        'settings.on': 'Visible',
+        'settings.off': 'Hidden',
+        'settings.toggle': 'Show {name}',
+        'settings.deepseek.title': 'DeepSeek balance',
+        'settings.deepseek.hint': 'Official account balance, granted credit and top-ups',
+        'settings.aliyun.title': 'Aliyun balance',
+        'settings.aliyun.hint': 'Student coupon, available balance and cash',
+        'settings.antmass.title': 'Ant mass credits',
+        'settings.antmass.hint': 'mass credits and plan allowance',
+        'settings.note': 'Hidden balances leave both the bar and the panel, and their scheduled refreshes pause. Ant Digital OpenAPI token usage stays available in the panel.',
+        'settings.error': 'Could not save display preferences: {error}',
         'entry.coupon': '¥{amount} · {state}',
         'entry.remaining': '¥{amount} left',
         'value.unknown': '…',
@@ -59,7 +74,7 @@ window.__ModuleLoader__.load({
         'value.dueToday': 'ends today',
         'value.days': '{days}d left',
         'value.noKey': 'no key',
-        'panel.title': 'Student perks and balance',
+        'panel.title': 'Balance lookup',
         'aliyun.title': 'Aliyun coupon',
         'aliyun.amount': '¥{amount} · one per year',
         'aliyun.claimedOn': 'Claimed',
@@ -105,38 +120,38 @@ window.__ModuleLoader__.load({
         'aliyun.never': 'Not queried yet',
         'aliyun.updated': 'Updated {time}',
         'aliyun.empty': 'No coupon in this account',
-        'antmass.title': 'Ant mass credits',
+        'ant.title': 'Ant Digital',
+        'ant.notConfigured': 'AK/SK not configured',
+        'ant.creditsUnavailable': 'Credits are not available right now',
+        'ant.pending': '…',
+        'ant.updated': 'Updated {time}',
         'antmass.unit': 'credits',
         'antmass.chip': 'Credits {value}',
-        'antmass.chipPending': 'Credits …',
-        'antmass.unavailable': 'Credits unavailable',
         'antmass.remaining': 'Remaining credits',
         'antmass.total': 'Total',
         'antmass.consumed': 'Used',
         'antmass.used': 'Used {percent}%',
         'antmass.expires': 'Earliest expiry {date}',
         'antmass.balance': 'Pay-as-you-go {amount}',
-        'antmass.notConnected': 'not connected',
-        'antmass.noCookie': 'Connect the Ant mass console to read Token Plan credits',
-        'antmass.login': 'Log in to Ant mass',
-        'antmass.relogin': 'Log in again',
-        'antmass.cancelLogin': 'Cancel login',
-        'antmass.loginStarting': 'Opening the login window…',
-        'antmass.loginWaiting': 'Complete login in the browser window…',
-        'antmass.loginSuccess': 'Logged in',
-        'antmass.loginCancelled': 'Login cancelled',
-        'antmass.loginFailed': 'Login incomplete',
-        'antmass.loginHint': 'Opens a dedicated browser window. Credits refresh as soon as login succeeds.',
-        'antmass.cookieLabel': 'Console Cookie',
-        'antmass.cookiePlaceholder': 'Paste Cookie or a cURL cookie header',
-        'antmass.saveCookie': 'Save and query',
-        'antmass.replaceCookie': 'Change',
-        'antmass.clearCookie': 'Clear',
-        'antmass.cookieSaved': 'Stored locally only; the saved value is never sent back to this page.',
         'antmass.refresh': 'Refresh',
         'antmass.refreshing': 'Querying…',
-        'antmass.updated': 'Updated {time}',
-        'antmass.never': 'Not queried yet',
+        'antUsage.chip': 'Tokens {value}',
+        'antUsage.keyHint': 'Read-only official usage query with a service-account AK/SK. Credentials stay on this device.',
+        'antUsage.akId': 'Service-account AccessKey ID',
+        'antUsage.akSecret': 'AccessKey Secret',
+        'antUsage.tokenIds': 'API Key IDs (optional)',
+        'antUsage.tokenPlaceholder': 'token-… IDs, comma-separated; optional',
+        'antUsage.tokenPlaceholderEdit': 'Leave blank to keep current IDs; enter new IDs to replace them',
+        'antUsage.save': 'Save and query',
+        'antUsage.replace': 'Change',
+        'antUsage.clear': 'Clear',
+        'antUsage.headline': 'Model Token usage · last 24h',
+        'antUsage.unit': 'tokens',
+        'antUsage.calls': '{count} calls',
+        'antUsage.breakdown': '{calls} calls · input {input} · output {output} · cache {cache}',
+        'antUsage.keys': 'API Keys ({count})',
+        'antUsage.noKeys': 'No API Key IDs yet. Enter token-… IDs when editing, or refresh after binding a key to the account.',
+        'antUsage.cached': 'showing cached usage',
         'deepseek.title': 'DeepSeek balance',
         'deepseek.total': 'Balance',
         'deepseek.granted': 'Granted',
@@ -169,7 +184,22 @@ window.__ModuleLoader__.load({
         'common.cancel': 'Cancel',
       },
       zh: {
-        'entry.title': '阿里云学生券、蚂蚁 mass 积分与 DeepSeek 余额：点一下看详情',
+        'entry.title': '阿里云学生券、蚂蚁数科用量与积分、DeepSeek 余额：点一下看详情',
+        'settings.nav': '余额查询',
+        'settings.title': '余额显示',
+        'settings.lead': '选择哪些余额出现在底部状态栏和余额面板里。偏好只保存在这台设备。',
+        'settings.enabled': '已开启 {count} / 3',
+        'settings.on': '显示中',
+        'settings.off': '已隐藏',
+        'settings.toggle': '显示 {name}',
+        'settings.deepseek.title': 'DeepSeek 余额',
+        'settings.deepseek.hint': '官方账户余额、赠金与充值余额',
+        'settings.aliyun.title': '阿里云余额',
+        'settings.aliyun.hint': '学生券、账户可用余额与现金',
+        'settings.antmass.title': '蚂蚁 mass 积分',
+        'settings.antmass.hint': 'mass 积分与套餐余量',
+        'settings.note': '关闭后，对应数字会从状态栏和余额面板中隐藏，并暂停定时查询。蚂蚁数科开放平台的 Token 用量仍可在面板中查看。',
+        'settings.error': '余额显示偏好没有保存成功：{error}',
         'entry.coupon': '¥{amount} · {state}',
         'entry.remaining': '剩 ¥{amount}',
         'value.unknown': '…',
@@ -179,7 +209,7 @@ window.__ModuleLoader__.load({
         'value.dueToday': '今天到期',
         'value.days': '剩{days}天',
         'value.noKey': '未配置',
-        'panel.title': '学生权益与余额',
+        'panel.title': '余额查询',
         'aliyun.title': '阿里云券',
         'aliyun.amount': '面额 ¥{amount} · 每年一张',
         'aliyun.claimedOn': '已领取',
@@ -225,38 +255,38 @@ window.__ModuleLoader__.load({
         'aliyun.never': '还没查过',
         'aliyun.updated': '更新于 {time}',
         'aliyun.empty': '这个账号里没有券',
-        'antmass.title': '蚂蚁 mass 积分',
+        'ant.title': '蚂蚁数科',
+        'ant.notConfigured': '未配置 AK/SK',
+        'ant.creditsUnavailable': '积分暂不可用',
+        'ant.pending': '…',
+        'ant.updated': '更新于 {time}',
         'antmass.unit': '积分',
         'antmass.chip': '积分 {value}',
-        'antmass.chipPending': '积分 …',
-        'antmass.unavailable': '积分 读取失败',
         'antmass.remaining': '剩余积分',
         'antmass.total': '总额',
         'antmass.consumed': '已用',
         'antmass.used': '已用 {percent}%',
         'antmass.expires': '最早到期 {date}',
         'antmass.balance': '按量余额 {amount}',
-        'antmass.notConnected': '未连接',
-        'antmass.noCookie': '连接蚂蚁 mass 控制台后读取 Token Plan 积分',
-        'antmass.login': '登录蚂蚁 mass',
-        'antmass.relogin': '重新登录',
-        'antmass.cancelLogin': '取消登录',
-        'antmass.loginStarting': '正在打开登录窗口…',
-        'antmass.loginWaiting': '请在弹出的浏览器窗口里完成登录…',
-        'antmass.loginSuccess': '登录成功',
-        'antmass.loginCancelled': '已取消登录',
-        'antmass.loginFailed': '登录未完成',
-        'antmass.loginHint': '会打开一个专用浏览器窗口；登录成功后自动读取积分。',
-        'antmass.cookieLabel': '控制台 Cookie',
-        'antmass.cookiePlaceholder': '粘贴 Cookie 或 cURL 里的 Cookie 请求头',
-        'antmass.saveCookie': '保存并查询',
-        'antmass.replaceCookie': '更换',
-        'antmass.clearCookie': '清除',
-        'antmass.cookieSaved': '只存本机，页面不会回显已保存的 Cookie。',
         'antmass.refresh': '刷新',
         'antmass.refreshing': '查询中…',
-        'antmass.updated': '更新于 {time}',
-        'antmass.never': '还没查过',
+        'antUsage.chip': '用量 {value}',
+        'antUsage.keyHint': '使用服务账号 AK/SK 只读查询官方用量，凭证仅保存在本机。',
+        'antUsage.akId': '服务账号 AccessKey ID',
+        'antUsage.akSecret': 'AccessKey Secret',
+        'antUsage.tokenIds': 'API Key ID（可选）',
+        'antUsage.tokenPlaceholder': 'token-… ID，多个用逗号分隔；可留空',
+        'antUsage.tokenPlaceholderEdit': '留空保留当前 ID；填入新的 ID（多个用逗号分隔）可替换',
+        'antUsage.save': '保存并查询',
+        'antUsage.replace': '更换',
+        'antUsage.clear': '清除',
+        'antUsage.headline': '最近 24 小时模型 Token 用量',
+        'antUsage.unit': 'tokens',
+        'antUsage.calls': '{count} 次调用',
+        'antUsage.breakdown': '调用 {calls} 次 · 输入 {input} · 输出 {output} · 缓存 {cache}',
+        'antUsage.keys': 'API Key（{count}）',
+        'antUsage.noKeys': '还没有 API Key ID；编辑凭证时可手动填写 token-… ID，账号绑定 Key 后刷新即可。',
+        'antUsage.cached': '当前显示上次缓存的用量',
         'deepseek.title': 'DeepSeek 余额',
         'deepseek.total': '可用余额',
         'deepseek.granted': '赠金',
@@ -340,9 +370,21 @@ window.__ModuleLoader__.load({
      */
     function viewIsStale(view, now) {
       if (view?.configured !== true) return false
+      // 会话已失效时轮流补刷只会反复撞 401；等用户重新登录后再恢复。
+      if (view.sessionExpired === true) return false
       if (view.stale === true) return true
       const at = typeof view.refreshedAt === 'number' ? view.refreshedAt : 0
       return now - at >= SNAPSHOT_MAX_AGE_MS
+    }
+
+    /** 三路余额的显示开关；旧快照没有 prefs 时保持原来的全部显示。 */
+    function balanceVisibility(data) {
+      const balances = data?.prefs?.balances
+      return {
+        deepseek: balances?.deepseek !== false,
+        aliyun: balances?.aliyun !== false,
+        antmass: balances?.antmass !== false,
+      }
     }
 
     /**
@@ -354,16 +396,28 @@ window.__ModuleLoader__.load({
     let autoRefreshing = false
     let lastAutoRefreshAt = 0
     let autoRefreshBackoffMs = 0
+    /** 当前快照里是否有「已显示、已配置、且该重查」的来源。 */
+    function autoRefreshNeeded(data, now = Date.now()) {
+      const visible = balanceVisibility(data)
+      return (visible.deepseek && viewIsStale(data?.deepseek, now) === true)
+        || (visible.aliyun && viewIsStale(data?.aliyun, now) === true)
+        || (visible.antmass && viewIsStale(data?.antmass, now) === true)
+        || viewIsStale(data?.antUsage, now) === true
+    }
     async function autoRefreshIfStale(data) {
       if (autoRefreshing === true) return
       const now = Date.now()
-      if (viewIsStale(data?.deepseek, now) !== true && viewIsStale(data?.aliyun, now) !== true && viewIsStale(data?.antmass, now) !== true) return
+      if (!autoRefreshNeeded(data, now)) return
       if (now - lastAutoRefreshAt < AUTO_REFRESH_MIN_MS + autoRefreshBackoffMs) return
       lastAutoRefreshAt = now
       autoRefreshing = true
       try {
         const next = await requestJson(REFRESH_URL, { method: 'POST', body: '{}' })
-        const failed = Boolean(next?.deepseek?.error) || Boolean(next?.aliyun?.error) || Boolean(next?.antmass?.error)
+        const shownNext = balanceVisibility(next)
+        const failed = (shownNext.deepseek && Boolean(next?.deepseek?.error))
+          || (shownNext.aliyun && Boolean(next?.aliyun?.error))
+          || (shownNext.antmass && Boolean(next?.antmass?.error))
+          || Boolean(next?.antUsage?.error)
         autoRefreshBackoffMs = failed
           ? Math.min(autoRefreshBackoffMs === 0 ? AUTO_REFRESH_MIN_MS : autoRefreshBackoffMs * 2, AUTO_REFRESH_MAX_BACKOFF_MS)
           : 0
@@ -403,8 +457,8 @@ window.__ModuleLoader__.load({
     const refreshBalance = () => runAction('refresh', () => requestJson(REFRESH_URL, { method: 'POST', body: '{}' }))
     const saveKey = (apiKey) => runAction('key', () => requestJson(DEEPSEEK_URL, { method: 'POST', body: JSON.stringify({ apiKey }) }))
     const patchCoupon = (patch) => runAction('coupon', () => requestJson(ALIYUN_URL, { method: 'POST', body: JSON.stringify(patch) }))
-    const patchAntmass = (patch) => runAction('ant', () => requestJson(ANTMASS_URL, { method: 'POST', body: JSON.stringify(patch) }))
-    const antLoginAction = (action) => runAction('antlogin', () => requestJson(ANT_LOGIN_URL, { method: 'POST', body: JSON.stringify({ action }) }))
+    const patchAntUsage = (patch) => runAction('antusage', () => requestJson(ANT_USAGE_URL, { method: 'POST', body: JSON.stringify(patch) }))
+    const patchPrefs = (patch) => runAction('prefs', () => requestJson(PREFS_URL, { method: 'POST', body: JSON.stringify(patch) }))
 
     // ── 格式化 ──────────────────────────────────────────────────────────
     const SYMBOLS = { CNY: '¥', USD: '$' }
@@ -443,6 +497,25 @@ window.__ModuleLoader__.load({
     function stampText(timestamp) {
       const date = new Date(timestamp)
       return `${String(date.getMonth() + 1)}/${String(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+    }
+
+    /** Token 用量是整数计数：加千分位便于读，缺失或坏值给 `—`。 */
+    function tokenText(value) {
+      const number = creditNumber(value)
+      if (number === null) return '—'
+      return Math.round(number).toLocaleString('en-US')
+    }
+
+    /** 大数字用小一号的紧凑记法；精确值仍放在下面。 */
+    function compactTokens(value) {
+      const number = creditNumber(value)
+      if (number === null) return '—'
+      if (Math.abs(number) < 10000) return Math.round(number).toLocaleString('en-US')
+      const units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]
+      for (const [size, suffix] of units) {
+        if (Math.abs(number) >= size) return `${(number / size).toLocaleString('en-US', { maximumFractionDigits: 1 })}${suffix}`
+      }
+      return Math.round(number).toLocaleString('en-US')
     }
 
     /** 时间戳 → `2027-11-19`。 */
@@ -561,6 +634,7 @@ window.__ModuleLoader__.load({
 [data-student-perks="section"]{display:flex;align-items:center;gap:6px;margin:8px 0 2px;padding:5px 8px;border-radius:9px;background:var(--dsw-alias-bg-layer-2);font-size:11.5px;font-weight:600;line-height:16px;color:var(--dsw-alias-label-primary)}
 [data-student-perks="section"][data-kind="aliyun"]{border-left:3px solid var(--dsw-alias-state-warn-secondary)}
 [data-student-perks="section"][data-kind="antmass"]{border-left:3px solid var(--dsw-alias-state-success-secondary)}
+[data-student-perks="section"][data-kind="antusage"]{border-left:3px solid var(--dsw-alias-state-business-primary)}
 [data-student-perks="section"][data-kind="deepseek"]{border-left:3px solid var(--dsw-alias-state-business-primary)}
 [data-student-perks="sectionIcon"]{flex:none;font-size:12px;line-height:1}
 [data-student-perks="sectionText"]{flex:none;white-space:nowrap}
@@ -571,6 +645,7 @@ window.__ModuleLoader__.load({
 [data-student-perks="row"][data-card]{align-items:flex-start;margin:2px 0 4px;padding:7px 9px;border-radius:11px;background:var(--dsw-alias-bg-layer-1)}
 [data-student-perks="row"][data-card="aliyun"]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-warn-primary)}
 [data-student-perks="row"][data-card="antmass"]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-success-primary)}
+[data-student-perks="row"][data-card="antusage"]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-business-primary)}
 [data-student-perks="row"][data-card="deepseek"]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-business-primary)}
 [data-student-perks="texts"]{display:flex;flex:1;flex-direction:column;gap:1px;min-width:0}
 [data-student-perks="rowTitle"]{font-size:12.5px;line-height:17px;color:var(--dsw-alias-label-primary)}
@@ -609,8 +684,51 @@ window.__ModuleLoader__.load({
 [data-student-perks="akForm"]{display:flex;flex-direction:column;gap:5px;padding:4px 9px 6px}
 [data-student-perks="akRow"]{display:flex;align-items:center;gap:6px}
 [data-student-perks="akRow"] [data-student-perks="input"]{flex:1}
+[data-student-perks="usageForm"]{display:flex;flex-direction:column;gap:5px;padding:4px 9px 6px}
+[data-student-perks="usageField"]{display:flex;flex-direction:column;gap:2px}
+[data-student-perks="usageLabel"]{font-size:10.5px;line-height:14px;color:var(--dsw-alias-label-tertiary)}
+[data-student-perks="usageForm"] [data-student-perks="input"]{flex:none;width:100%}
+[data-student-perks="usageKey"]{display:flex;flex-direction:column;gap:1px;padding:4px 9px;border-bottom:1px solid var(--dsw-alias-border-l2)}
+[data-student-perks="usageKey"] [data-student-perks="rowTitle"]{overflow-wrap:anywhere}
+[data-student-perks="usageKey"] [data-student-perks="rowHint"]{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 [data-student-perks="error"]{padding:2px 9px 6px;font-size:11px;line-height:15px;color:var(--dsw-alias-state-error-primary);word-break:break-word}
+[data-student-perks="notice"]{margin:4px 0 5px;padding:6px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-1);font-size:11px;line-height:16px;color:var(--dsw-alias-state-warn-label);word-break:break-word}
+[data-student-perks="notice"][data-tone="error"]{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-secondary)}
 [data-student-perks="foot"]{padding:3px 9px 7px;font-size:10.5px;line-height:15px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+[data-dsp-settings]{display:flex;flex-direction:column;gap:18px;width:100%;max-width:760px;padding:8px 2px 28px;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;line-height:1.5}
+[data-dsp-settings] *{box-sizing:border-box}
+[data-dsp-settings] .dsp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+[data-dsp-settings] .dsp-hero{display:flex;align-items:flex-start;gap:14px;min-width:0}
+[data-dsp-settings] .dsp-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font-size:22px;line-height:1}
+[data-dsp-settings] .dsp-kicker{font-size:11px;font-weight:600;line-height:16px;letter-spacing:.08em;color:var(--dsw-alias-label-tertiary)}
+[data-dsp-settings] .dsp-title{margin:2px 0 0;font-size:23px;font-weight:650;line-height:30px;letter-spacing:-.02em;color:var(--dsw-alias-label-primary)}
+[data-dsp-settings] .dsp-lead{max-width:500px;margin:7px 0 0;font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-secondary)}
+[data-dsp-settings] .dsp-count{display:inline-flex;align-items:center;gap:6px;flex:none;margin-top:9px;padding:4px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);font-size:11px;font-weight:500;line-height:16px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-dsp-settings] .dsp-count::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
+[data-dsp-settings] .dsp-grid{display:flex;flex-direction:column;gap:9px}
+[data-dsp-settings] .dsp-card{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:13px;padding:15px 16px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);transition:border-color 140ms ease,background-color 140ms ease,opacity 140ms ease}
+@media (hover:hover){[data-dsp-settings] .dsp-card:hover{border-color:var(--dsw-alias-border-selected);background:var(--dsw-alias-bg-layer-2)}}
+[data-dsp-settings] .dsp-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font-size:21px;line-height:1;transition:filter 140ms ease,opacity 140ms ease}
+[data-dsp-settings] .dsp-card[data-provider="deepseek"] .dsp-icon{background:rgba(56,132,255,.11)}
+[data-dsp-settings] .dsp-card[data-provider="aliyun"] .dsp-icon{background:rgba(255,121,35,.11)}
+[data-dsp-settings] .dsp-card[data-provider="antmass"] .dsp-icon{background:rgba(240,174,45,.14)}
+[data-dsp-settings] .dsp-card[data-on="false"] .dsp-icon{filter:grayscale(1);opacity:.55}
+[data-dsp-settings] .dsp-copy{min-width:0}
+[data-dsp-settings] .dsp-name{margin:0;font-size:13.5px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}
+[data-dsp-settings] .dsp-hint{margin:2px 0 0;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary)}
+[data-dsp-settings] .dsp-control{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+[data-dsp-settings] .dsp-toggle{position:relative;flex:none;width:42px;height:24px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-border-l2);cursor:pointer;transition:background-color 160ms ease}
+[data-dsp-settings] .dsp-toggle[aria-checked="true"]{background:var(--dsw-alias-state-business-primary)}
+[data-dsp-settings] .dsp-toggle:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:3px}
+[data-dsp-settings] .dsp-toggle:disabled{opacity:.5;cursor:default}
+[data-dsp-settings] .dsp-knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform 160ms cubic-bezier(.2,.8,.2,1)}
+[data-dsp-settings] .dsp-toggle[aria-checked="true"] .dsp-knob{transform:translateX(18px)}
+[data-dsp-settings] .dsp-state{font-size:10.5px;line-height:14px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+[data-dsp-settings] .dsp-card[data-on="true"] .dsp-state{color:var(--dsw-alias-state-success-primary)}
+[data-dsp-settings] .dsp-note{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px}
+[data-dsp-settings] .dsp-note-mark{display:inline-grid;place-items:center;flex:none;width:17px;height:17px;margin-top:1px;border:1px solid var(--dsw-alias-border-l2);border-radius:50%;font-size:10px;font-weight:600;font-style:normal;color:var(--dsw-alias-label-tertiary)}
+[data-dsp-settings] .dsp-error{padding:9px 12px;border:1px solid var(--dsw-alias-state-error-secondary);border-radius:10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:18px;overflow-wrap:anywhere}
+@media (max-width:560px){[data-dsp-settings] .dsp-head{flex-direction:column;gap:8px}[data-dsp-settings] .dsp-count{margin-top:0}[data-dsp-settings] .dsp-card{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:13px 12px}[data-dsp-settings] .dsp-icon{width:40px;height:40px;font-size:19px}}
 `.trim()
 
     /** 把样式挂上（幂等）；返回拔掉它的清理函数。 */
@@ -661,20 +779,12 @@ window.__ModuleLoader__.load({
       const [editing, setEditing] = React.useState(false)
       const [ak, setAk] = React.useState({ id: '', secret: '' })
       const [editingAk, setEditingAk] = React.useState(false)
-      const [antDraft, setAntDraft] = React.useState('')
-      const [editingAnt, setEditingAnt] = React.useState(false)
+      const [usageDraft, setUsageDraft] = React.useState({ id: '', secret: '', tokenIds: '' })
+      const [editingUsage, setEditingUsage] = React.useState(false)
       const rootRef = React.useRef(null)
       const panelRef = React.useRef(null)
 
       React.useEffect(() => subscribe(setState), [])
-
-      // 扫码/浏览器登录进行中：状态和 Cookie 落库都在宿主侧，用短轮询接住结果。
-      const antLoginActive = state.data?.antmass?.login?.active === true
-      React.useEffect(() => {
-        if (!antLoginActive) return undefined
-        const timer = setInterval(() => { void loadState() }, 1_000)
-        return () => { clearInterval(timer) }
-      }, [antLoginActive])
 
       // 面板是 position:fixed（overlay 层裁不到它），靠量入口位置贴在胶囊上方。
       React.useEffect(() => {
@@ -712,8 +822,13 @@ window.__ModuleLoader__.load({
       }, [open])
 
       const data = state.data
+      const visibleBalances = balanceVisibility(data)
+      const showAliyun = visibleBalances.aliyun
+      const showDeepseek = visibleBalances.deepseek
+      const showAntCredits = visibleBalances.antmass
       const aliyun = data?.aliyun ?? null
       const antmass = data?.antmass ?? null
+      const antUsage = data?.antUsage ?? null
       const deepseek = data?.deepseek ?? null
       const coupon = couponBadge(aliyun)
       // 胶囊跟着面板里选的那个指标走：券显示「券 剩 ¥132.48」，其它显示「账户 ¥0.00」。
@@ -732,13 +847,22 @@ window.__ModuleLoader__.load({
         ? (money(deepseek.total, deepseek.currency) ?? '—')
         : t('value.noKey')
       const antValue = creditText(antmass?.credits?.remaining)
+      const antCreditsLive = showAntCredits && antmass?.configured === true && antmass?.sessionExpired !== true && antValue !== null
+      const antUsageConfigured = antUsage?.configured === true
+      const antUsageReady = antUsageConfigured && antUsage?.totals !== null && typeof antUsage?.totals === 'object'
+        && creditNumber(antUsage.totals.totalTokens) !== null
+      const antAnyConfigured = (showAntCredits && antmass?.configured === true) || antUsageConfigured
+      const showAntChip = showAntCredits || antUsageConfigured
       const antText = data === null
         ? t('value.unknown')
-        : antmass?.configured !== true
-          ? t('value.noKey')
-          : antValue !== null
-            ? t('antmass.chip', { value: antValue })
-            : (typeof antmass?.error === 'string' && antmass.error !== '' ? t('antmass.unavailable') : t('antmass.chipPending'))
+        : antCreditsLive
+          ? t('antmass.chip', { value: antValue })
+          : antUsageReady
+            ? t('antUsage.chip', { value: compactTokens(antUsage.totals.totalTokens) })
+            : antAnyConfigured
+              ? t(antmass?.configured === true && antmass?.sessionExpired === true && !antUsageConfigured ? 'ant.creditsUnavailable' : 'ant.pending')
+              : t('value.noKey')
+      const antTone = antUsageConfigured && typeof antUsage?.error === 'string' && antUsage.error !== '' ? 'warn' : undefined
       // 计价时段是纯本地时间算出来的：谷期绿、峰期红，胶囊上带当前时段的倒计时。
       const phase = pricingPhase(Date.now())
       const phaseText = `${t(phase.peak ? 'period.peak' : 'period.off')} ${t('period.left', { time: periodText(phase.remainMs) })}`
@@ -751,7 +875,12 @@ window.__ModuleLoader__.load({
 
       const triggerTitle = data === null
         ? t('entry.title')
-        : `${t('aliyun.title')}：${couponText} · ${t('antmass.title')}：${antText} · ${t('deepseek.title')}：${balanceText} · ${phaseText}`
+        : [
+            showAliyun ? `${t('aliyun.title')}：${couponText}` : null,
+            showAntChip ? `${t('ant.title')}：${antText}` : null,
+            showDeepseek ? `${t('deepseek.title')}：${balanceText}` : null,
+            phaseText,
+          ].filter(Boolean).join(' · ')
 
       const trigger = h('button', {
         type: 'button',
@@ -764,21 +893,21 @@ window.__ModuleLoader__.load({
         'data-surface': 'dock',
         onClick: toggleOpen,
       },
-        h('span', {
+        showAliyun && h('span', {
           key: 'coupon',
           'data-student-perks': 'chip',
           'data-tone': coupon.tone ?? undefined,
         },
           h('span', { 'data-student-perks': 'icon', 'aria-hidden': true }, '🎓'),
           h('span', { 'data-student-perks': 'chipText' }, couponText)),
-        h('span', {
-          key: 'antmass',
+        showAntChip && h('span', {
+          key: 'ant',
           'data-student-perks': 'chip',
-          'data-tone': antmass?.error ? 'error' : undefined,
+          'data-tone': antTone,
         },
           h('span', { 'data-student-perks': 'icon', 'aria-hidden': true }, '🐜'),
           h('span', { 'data-student-perks': 'chipText' }, antText)),
-        h('span', {
+        showDeepseek && h('span', {
           key: 'balance',
           'data-student-perks': 'chip',
           'data-tone': deepseek?.error ? 'error' : undefined,
@@ -873,6 +1002,7 @@ window.__ModuleLoader__.load({
       rows.push(h('div', { key: 'head', 'data-student-perks': 'head' }, t('panel.title')))
 
       // ── 阿里云：券 + 账户余额（配了 AccessKey 就自动查） ──
+      if (showAliyun) {
       const aliyunConfigured = aliyun?.configured === true
       const cash = aliyun?.cash ?? null
       const coupons = Array.isArray(aliyun?.coupons) ? aliyun.coupons : []
@@ -1032,91 +1162,114 @@ window.__ModuleLoader__.load({
       }
       rows.push(h('div', { key: 'ali-note', 'data-student-perks': 'foot' }, t('aliyun.hint')))
       rows.push(h('div', { key: 'sep-1', 'data-student-perks': 'sep', 'aria-hidden': true }))
-
-      // ── 蚂蚁 mass：Token Plan 积分（一键登录 / 控制台 Cookie，只读） ──
-      const antConfigured = antmass?.configured === true
-      const antLogin = antmass?.login !== null && typeof antmass?.login === 'object' ? antmass.login : null
-      const antLoginState = typeof antLogin?.state === 'string' ? antLogin.state : 'idle'
-      const loginRunning = antLogin?.active === true
-      const antBusy = busy === 'ant'
-      const antLoginBusy = busy === 'antlogin'
-      const saveAnt = () => {
-        const cookie = antDraft.trim()
-        if (cookie === '' || loginRunning) return
-        void patchAntmass({ cookie }).then((ok) => {
-          if (ok) { setAntDraft(''); setEditingAnt(false) }
-        })
       }
-      const startLogin = () => {
-        setEditingAnt(false)
-        setAntDraft('')
-        void antLoginAction('start')
+
+      // ── 蚂蚁数科：官方 AK/SK 用量 +（仍有效时的）mass 积分，合并为一个区块 ──
+      const antConfigured = antUsageConfigured
+      const antBusy = busy === 'antusage' || busy === 'refresh'
+      const antCredits = showAntCredits && antmass?.configured === true && antmass?.sessionExpired !== true ? antmass : null
+      const antHasCredits = antCredits !== null && antValue !== null
+      const usageTotals = antUsage?.totals !== null && typeof antUsage?.totals === 'object' ? antUsage.totals : null
+      const usageKeys = Array.isArray(antUsage?.keys) ? antUsage.keys : []
+      const usageError = typeof antUsage?.error === 'string' && antUsage.error !== '' ? antUsage.error : null
+      const usageTokenCount = Array.isArray(antUsage?.tokens) ? antUsage.tokens.length : 0
+      const usageId = usageDraft.id.trim()
+      const usageSecret = usageDraft.secret.trim()
+      const usageTokenIds = usageDraft.tokenIds.trim()
+      const updateUsageDraft = (field) => (event) => {
+        const value = String(event.target.value ?? '')
+        setUsageDraft((previous) => ({ ...previous, [field]: value }))
+      }
+      const saveUsage = () => {
+        if (usageId === '' || usageSecret === '') return
+        const patch = { accessKeyId: usageId, accessKeySecret: usageSecret }
+        if (!antUsageConfigured || usageTokenIds !== '') patch.tokenIds = usageTokenIds
+        void patchAntUsage(patch).then((ok) => {
+          if (ok) {
+            setUsageDraft({ id: '', secret: '', tokenIds: '' })
+            setEditingUsage(false)
+          }
+        })
       }
       const clearAnt = () => {
-        void patchAntmass({ cookie: null }).then((ok) => {
-          if (ok) { setEditingAnt(false); setAntDraft('') }
+        void patchAntUsage({ accessKeyId: null, accessKeySecret: null, tokenIds: null }).then((ok) => {
+          if (ok) {
+            setUsageDraft({ id: '', secret: '', tokenIds: '' })
+            setEditingUsage(false)
+          }
         })
       }
-      const antForm = h('div', { key: 'ant-form', 'data-student-perks': 'akForm' },
+      const usageField = (field, labelKey, placeholderKey, value, onChange, onKeyDown) => h('label', {
+        key: `usage-${field}`,
+        'data-student-perks': 'usageField',
+      },
+        h('span', { 'data-student-perks': 'usageLabel' }, t(labelKey)),
+        h('input', {
+          type: field === 'tokenIds' ? 'text' : 'password',
+          'data-student-perks': 'input',
+          'data-usage-field': field,
+          placeholder: t(placeholderKey),
+          'aria-label': t(labelKey),
+          autoComplete: 'off',
+          spellCheck: false,
+          disabled: antBusy,
+          value,
+          onChange,
+          onKeyDown,
+        }))
+      const usageForm = h('div', { key: 'ant-form', 'data-student-perks': 'usageForm' },
+        h('div', { 'data-student-perks': 'foot' }, t('antUsage.keyHint')),
+        usageField('id', 'antUsage.akId', 'antUsage.akId', usageDraft.id, updateUsageDraft('id')),
+        usageField('secret', 'antUsage.akSecret', 'antUsage.akSecret', usageDraft.secret, updateUsageDraft('secret')),
+        usageField('tokenIds', 'antUsage.tokenIds',
+          antUsageConfigured ? 'antUsage.tokenPlaceholderEdit' : 'antUsage.tokenPlaceholder',
+          usageDraft.tokenIds, updateUsageDraft('tokenIds'),
+          (event) => { if (event.key === 'Enter') saveUsage() }),
         h('div', { 'data-student-perks': 'akRow' },
-          h('input', {
-            type: 'password',
-            'data-student-perks': 'input',
-            placeholder: t('antmass.cookiePlaceholder'),
-            'aria-label': t('antmass.cookieLabel'),
-            autoComplete: 'off',
-            spellCheck: false,
-            disabled: loginRunning,
-            value: antDraft,
-            onChange: (event) => { setAntDraft(String(event.target.value ?? '')) },
-            onKeyDown: (event) => { if (event.key === 'Enter') saveAnt() },
-          }),
           h('button', {
             type: 'button',
             'data-student-perks': 'button',
+            'data-usage-action': 'save',
             'data-primary': '',
-            disabled: antBusy || loginRunning || antDraft.trim() === '',
-            onClick: saveAnt,
-          }, antBusy ? t('antmass.refreshing') : t('antmass.saveCookie')),
-          antConfigured && h('button', {
+            disabled: antBusy || usageId === '' || usageSecret === '',
+            onClick: saveUsage,
+          }, antBusy ? t('antmass.refreshing') : t('antUsage.save')),
+          antUsageConfigured && h('button', {
             key: 'cancel',
             type: 'button',
             'data-student-perks': 'button',
             disabled: antBusy,
-            onClick: () => { setEditingAnt(false); setAntDraft('') },
-          }, t('common.cancel'))),
-        h('div', { 'data-student-perks': 'foot' }, t('antmass.cookieSaved')))
+            onClick: () => { setEditingUsage(false); setUsageDraft({ id: '', secret: '', tokenIds: '' }) },
+          }, t('common.cancel'))))
 
-      rows.push(h('div', { key: 'ant-title', 'data-student-perks': 'section', 'data-kind': 'antmass' },
+      rows.push(h('div', { key: 'ant-title', 'data-student-perks': 'section', 'data-kind': 'ant' },
         h('span', { key: 'icon', 'data-student-perks': 'sectionIcon', 'aria-hidden': true }, '🐜'),
-        h('span', { key: 'text', 'data-student-perks': 'sectionText' }, t('antmass.title')),
+        h('span', { key: 'text', 'data-student-perks': 'sectionText' }, t('ant.title')),
         h('span', { key: 'note', 'data-student-perks': 'sectionNote' },
-          antConfigured
-            ? (typeof antmass?.plan === 'string' && antmass.plan !== '' ? antmass.plan : 'Token Plan')
-            : t('antmass.notConnected'))))
+          antConfigured ? 'OpenAPI · AK/SK' : t('ant.notConfigured'))))
 
-      if (antConfigured) {
-        const antRemaining = creditNumber(antmass?.credits?.remaining)
-        const antTotal = creditNumber(antmass?.credits?.total)
-        const antConsumed = creditNumber(antmass?.credits?.consumed)
-        const antUsed = creditNumber(antmass?.credits?.usedPercent)
+      if (antHasCredits) {
+        const antRemaining = creditNumber(antCredits?.credits?.remaining)
+        const antTotal = creditNumber(antCredits?.credits?.total)
+        const antConsumed = creditNumber(antCredits?.credits?.consumed)
+        const antUsed = creditNumber(antCredits?.credits?.usedPercent)
         const remainingText = creditText(antRemaining)
         const details = []
         if (antTotal !== null) details.push(`${t('antmass.total')} ${creditText(antTotal)}`)
         if (antConsumed !== null) details.push(`${t('antmass.consumed')} ${creditText(antConsumed)}`)
-        const rawExpiry = antmass?.credits?.expiresAt
+        const rawExpiry = antCredits?.credits?.expiresAt
         const expiryText = typeof rawExpiry === 'string' && rawExpiry !== ''
           ? rawExpiry.slice(0, 10)
           : (typeof rawExpiry === 'number' && Number.isFinite(rawExpiry) ? dayText(rawExpiry) : null)
         if (expiryText !== null) details.push(t('antmass.expires', { date: expiryText }))
-        const balanceText = typeof antmass?.balance?.text === 'string' && antmass.balance.text.trim() !== ''
-          ? antmass.balance.text.trim()
-          : creditText(antmass?.balance?.amount)
-        rows.push(h('div', { key: 'ant-money', 'data-student-perks': 'row', 'data-static': '', 'data-card': 'antmass' },
+        const balanceText = typeof antCredits?.balance?.text === 'string' && antCredits.balance.text.trim() !== ''
+          ? antCredits.balance.text.trim()
+          : creditText(antCredits?.balance?.amount)
+        rows.push(h('div', { key: 'ant-credits', 'data-student-perks': 'row', 'data-static': '', 'data-card': 'antmass' },
           h('span', { key: 'texts', 'data-student-perks': 'texts' },
             h('span', { 'data-student-perks': 'rowHint' },
-              typeof antmass?.plan === 'string' && antmass.plan !== ''
-                ? `${t('antmass.remaining')} · ${antmass.plan}`
+              typeof antCredits?.plan === 'string' && antCredits.plan !== ''
+                ? `${t('antmass.remaining')} · ${antCredits.plan}`
                 : t('antmass.remaining')),
             h('span', { 'data-student-perks': 'money' }, remainingText ?? '—',
               h('span', { key: 'unit', 'data-student-perks': 'unit' }, t('antmass.unit'))),
@@ -1128,89 +1281,95 @@ window.__ModuleLoader__.load({
             'data-student-perks': 'pill',
             'data-tone': antUsed >= 90 ? 'warn' : 'ok',
           }, t('antmass.used', { percent: String(Math.round(antUsed * 10) / 10) }))))
+      }
 
-        if (editingAnt) {
-          rows.push(antForm)
+      if (antConfigured) {
+        if (usageTotals !== null) {
+          rows.push(h('div', { key: 'ant-usage', 'data-student-perks': 'row', 'data-static': '', 'data-card': 'antusage' },
+            h('span', { key: 'texts', 'data-student-perks': 'texts' },
+              h('span', { 'data-student-perks': 'rowHint' }, t('antUsage.headline')),
+              h('span', { 'data-student-perks': 'money' }, compactTokens(usageTotals?.totalTokens),
+                h('span', { key: 'unit', 'data-student-perks': 'unit' }, t('antUsage.unit'))),
+              h('span', { 'data-student-perks': 'rowHint' },
+                t('antUsage.breakdown', {
+                  calls: tokenText(usageTotals.totalCalls),
+                  input: tokenText(usageTotals.inputTokens),
+                  output: tokenText(usageTotals.outputTokens),
+                  cache: tokenText(usageTotals.cacheTokens),
+                })),
+              usageError !== null && h('span', { 'data-student-perks': 'rowHint' },
+                `${t('antUsage.cached')} · ${antUsage?.refreshedAt ? stampText(antUsage.refreshedAt) : t('ant.pending')}`)),
+            h('span', { key: 'calls', 'data-student-perks': 'pill', 'data-tone': 'ok' },
+              t('antUsage.calls', { count: tokenText(usageTotals.totalCalls) }))))
+        }
+
+        if (usageKeys.length > 0) {
+          rows.push(h('div', { key: 'ant-keys-title', 'data-student-perks': 'foot' },
+            t('antUsage.keys', { count: String(usageKeys.length) })))
+          for (let index = 0; index < usageKeys.length; index += 1) {
+            const usageKey = usageKeys[index]
+            rows.push(h('div', { key: `ant-key-${String(index)}`, 'data-student-perks': 'usageKey' },
+              h('span', { 'data-student-perks': 'rowTitle' }, usageKey?.name || 'API Key'),
+              h('span', { 'data-student-perks': 'rowHint' }, t('antUsage.breakdown', {
+                calls: tokenText(usageKey?.totalCalls),
+                input: tokenText(usageKey?.inputTokens),
+                output: tokenText(usageKey?.outputTokens),
+                cache: tokenText(usageKey?.cacheTokens),
+              }))))
+          }
+        } else if (usageTokenCount === 0 && usageError === null && !antBusy) {
+          rows.push(h('div', { key: 'ant-no-keys', 'data-student-perks': 'notice', 'data-tone': 'warn', role: 'status' },
+            t('antUsage.noKeys')))
+        }
+
+        if (editingUsage) {
+          rows.push(usageForm)
         } else {
-          const antSourceKey = typeof antmass?.cookieSource === 'string' ? `deepseek.keyFrom.${antmass.cookieSource}` : null
-          const antSourceText = antSourceKey === null ? '' : t(antSourceKey)
-          rows.push(h('div', { key: 'ant-cookie', 'data-student-perks': 'row', 'data-static': '' },
+          const usageSourceKey = typeof antUsage?.keySource === 'string' ? `deepseek.keyFrom.${antUsage.keySource}` : null
+          const usageSourceText = usageSourceKey === null ? '' : t(usageSourceKey)
+          rows.push(h('div', { key: 'ant-key-config', 'data-student-perks': 'row', 'data-static': '' },
             h('span', { key: 'texts', 'data-student-perks': 'texts' },
               h('span', { 'data-student-perks': 'rowTitle' },
-                `${t('antmass.cookieLabel')} · ${antmass?.cookieHint || '…'}`),
-              h('span', { 'data-student-perks': 'rowHint' }, antSourceText)),
+                `${t('antUsage.akId')} · ${antUsage?.keyHint || '…'}`),
+              h('span', { 'data-student-perks': 'rowHint' }, usageSourceText)),
             h('button', {
               key: 'replace',
               type: 'button',
               'data-student-perks': 'button',
-              disabled: antBusy || loginRunning,
-              onClick: () => { setEditingAnt(true); setAntDraft('') },
-            }, t('antmass.replaceCookie')),
-            antmass?.cookieSource === 'state' && h('button', {
+              disabled: antBusy,
+              onClick: () => { setEditingUsage(true); setUsageDraft({ id: '', secret: '', tokenIds: '' }) },
+            }, t('antUsage.replace')),
+            antUsage?.keySource === 'state' && h('button', {
               key: 'clear',
               type: 'button',
               'data-student-perks': 'button',
-              disabled: antBusy || loginRunning,
+              'data-usage-action': 'clear',
+              disabled: antBusy,
               onClick: clearAnt,
-            }, t('antmass.clearCookie'))))
+            }, t('antUsage.clear'))))
         }
-      } else {
-        rows.push(h('div', { key: 'ant-empty', 'data-student-perks': 'row', 'data-static': '' },
-          h('span', { key: 'texts', 'data-student-perks': 'texts' },
-            h('span', { 'data-student-perks': 'rowTitle' }, t('antmass.noCookie')))))
-      }
 
-      const antLoginText = {
-        starting: t('antmass.loginStarting'),
-        waiting: t('antmass.loginWaiting'),
-        success: t('antmass.loginSuccess'),
-        cancelled: t('antmass.loginCancelled'),
-      }[antLoginState] ?? ''
-      const antLoginTitle = loginRunning
-        ? antLoginText
-        : (antConfigured ? t('antmass.relogin') : t('antmass.login'))
-      const antLoginHint = loginRunning
-        ? t('antmass.loginHint')
-        : (antLoginState === 'failed' && typeof antLogin?.message === 'string' && antLogin.message !== ''
-          ? `${t('antmass.loginFailed')}：${antLogin.message}`
-          : t('antmass.loginHint'))
-      rows.push(h('div', { key: 'ant-login', 'data-student-perks': 'row', 'data-static': '' },
-        h('span', { key: 'texts', 'data-student-perks': 'texts' },
-          h('span', { 'data-student-perks': 'rowTitle' }, antLoginTitle),
-          h('span', { 'data-student-perks': 'rowHint', 'data-wrap': '' }, antLoginHint)),
-        loginRunning
-          ? h('button', {
-            key: 'cancel',
-            type: 'button',
-            'data-student-perks': 'button',
-            disabled: antLoginBusy,
-            onClick: () => { void antLoginAction('cancel') },
-          }, t('antmass.cancelLogin'))
-          : h('button', {
-            key: 'login',
-            type: 'button',
-            'data-student-perks': 'button',
-            'data-primary': antConfigured ? undefined : '',
-            disabled: antBusy || antLoginBusy,
-            onClick: startLogin,
-          }, t(antConfigured ? 'antmass.relogin' : 'antmass.login'))))
-
-      if (!antConfigured) rows.push(antForm)
-      if (typeof antmass?.error === 'string' && antmass.error !== '') {
-        rows.push(h('div', { key: 'ant-error', 'data-student-perks': 'error', role: 'status' }, antmass.error))
-      }
-      if (antConfigured) {
+        if (usageError !== null) {
+          rows.push(h('div', { key: 'ant-error', 'data-student-perks': 'error', role: 'status' }, usageError))
+        }
+        const antUpdatedAt = [antUsage?.refreshedAt, antHasCredits ? antCredits?.refreshedAt : null]
+          .filter((value) => typeof value === 'number' && Number.isFinite(value))
+        const antUpdated = antUpdatedAt.length > 0 ? Math.max(...antUpdatedAt) : null
         rows.push(h('div', { key: 'ant-foot', 'data-student-perks': 'row', 'data-static': '' },
           h('span', { key: 'texts', 'data-student-perks': 'texts' },
             h('span', { 'data-student-perks': 'rowHint' },
-              antmass?.refreshedAt ? t('antmass.updated', { time: stampText(antmass.refreshedAt) }) : t('antmass.never'))),
+              antUpdated !== null ? t('ant.updated', { time: stampText(antUpdated) }) : t('ant.pending'))),
           h('button', {
             type: 'button',
             'data-student-perks': 'button',
-            disabled: antBusy || loginRunning,
-            onClick: () => { void patchAntmass({ refresh: true }) },
+            'data-usage-action': 'refresh',
+            disabled: antBusy,
+            onClick: () => { void refreshBalance() },
           }, antBusy ? t('antmass.refreshing') : t('antmass.refresh'))))
+      } else {
+        rows.push(usageForm)
       }
+      if (showDeepseek) {
       rows.push(h('div', { key: 'sep-2', 'data-student-perks': 'sep', 'aria-hidden': true }))
 
       // ── DeepSeek 余额 ──
@@ -1312,12 +1471,13 @@ window.__ModuleLoader__.load({
       if (typeof deepseek?.error === 'string' && deepseek.error !== '') {
         rows.push(h('div', { key: 'ds-error', 'data-student-perks': 'error', role: 'status' }, deepseek.error))
       }
+      }
       if (typeof state.error === 'string' && state.error !== '') {
         rows.push(h('div', { key: 'route-error', 'data-student-perks': 'error', role: 'status' },
           `${t('error.route')}：${state.error}`))
       }
 
-      rows.push(h('div', { key: 'ds-foot', 'data-student-perks': 'row', 'data-static': '' },
+      if (showDeepseek) rows.push(h('div', { key: 'ds-foot', 'data-student-perks': 'row', 'data-static': '' },
         h('span', { key: 'texts', 'data-student-perks': 'texts' },
           h('span', { 'data-student-perks': 'rowHint' },
             deepseek?.refreshedAt ? t('deepseek.updated', { time: stampText(deepseek.refreshedAt) }) : t('deepseek.never'))),
@@ -1349,6 +1509,85 @@ window.__ModuleLoader__.load({
         portaled ? createPortal(panel, host) : panel)
     }
 
+    // ── 设置页：只控制三路余额的可见性，共用福利面板的快照与接口 ────────────
+    const BALANCE_SOURCES = [
+      { id: 'deepseek', icon: '💳', title: 'settings.deepseek.title', hint: 'settings.deepseek.hint' },
+      { id: 'aliyun', icon: '🎓', title: 'settings.aliyun.title', hint: 'settings.aliyun.hint' },
+      { id: 'antmass', icon: '🐜', title: 'settings.antmass.title', hint: 'settings.antmass.hint' },
+    ]
+
+    function PerksSettingsIcon({ size = 16 } = {}) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      },
+        h('path', { d: 'M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z' }),
+        h('path', { d: 'M6.5 11.5V16c2 2 9 2 11 0v-4.5' }),
+        h('path', { d: 'M21 9.5V15' }))
+    }
+
+    function PerksSettings() {
+      const [state, setState] = React.useState(snapshot())
+      React.useEffect(() => {
+        const unsubscribe = subscribe(setState)
+        void loadState()
+        return unsubscribe
+      }, [])
+      const visible = balanceVisibility(state.data)
+      const ready = state.data !== null
+      const busy = state.busy === 'prefs'
+      const enabledCount = BALANCE_SOURCES.filter((source) => visible[source.id]).length
+      const toggle = (source) => {
+        if (!ready || state.busy !== null) return
+        const next = !visible[source]
+        void patchPrefs({ balances: { [source]: next } }).then((ok) => {
+          if (ok && next) void autoRefreshIfStale(store.data)
+        })
+      }
+
+      return h('section', { 'data-dsp-settings': '', 'aria-labelledby': 'dsp-settings-title' },
+        h('header', { class: 'dsp-head' },
+          h('div', { class: 'dsp-hero' },
+            h('div', { class: 'dsp-mark', 'aria-hidden': true }, '🎓'),
+            h('div', { class: 'dsp-copy' },
+              h('div', { class: 'dsp-kicker' }, t('settings.nav')),
+              h('h2', { id: 'dsp-settings-title', class: 'dsp-title' }, t('settings.title')),
+              h('p', { class: 'dsp-lead' }, t('settings.lead')))),
+          h('div', { class: 'dsp-count', 'aria-live': 'polite' }, t('settings.enabled', { count: enabledCount }))),
+        h('div', { class: 'dsp-grid' }, ...BALANCE_SOURCES.map((source) => {
+          const on = visible[source.id]
+          const name = t(source.title)
+          return h('article', {
+            key: source.id,
+            class: 'dsp-card',
+            'data-provider': source.id,
+            'data-on': on ? 'true' : 'false',
+          },
+            h('div', { class: 'dsp-icon', 'aria-hidden': true }, source.icon),
+            h('div', { class: 'dsp-copy' },
+              h('h3', { class: 'dsp-name' }, name),
+              h('p', { class: 'dsp-hint' }, t(source.hint))),
+            h('div', { class: 'dsp-control' },
+              h('button', {
+                type: 'button',
+                class: 'dsp-toggle',
+                role: 'switch',
+                'aria-checked': on,
+                'aria-label': t('settings.toggle', { name }),
+                'data-setting': source.id,
+                disabled: !ready || state.busy !== null,
+                onClick: () => toggle(source.id),
+              }, h('span', { class: 'dsp-knob', 'aria-hidden': true })),
+              h('span', { class: 'dsp-state' }, t(on ? 'settings.on' : 'settings.off'))))
+        })),
+        h('div', { class: 'dsp-note' },
+          h('i', { class: 'dsp-note-mark', 'aria-hidden': true }, 'i'),
+          h('span', {}, t('settings.note'))),
+        typeof state.error === 'string' && state.error !== ''
+          ? h('div', { class: 'dsp-error', role: 'status' }, t('settings.error', { error: state.error }))
+          : null)
+    }
+
     // ── 激活 ────────────────────────────────────────────────────────────
     /**
      * 界面文案优先用 client locale 服务，没有就退回浏览器语言的内置表。
@@ -1376,6 +1615,8 @@ window.__ModuleLoader__.load({
       // 给测试用的纯函数（组件本身不依赖它们之外的东西）。
       pricingPhase,
       periodText,
+      balanceVisibility,
+      autoRefreshNeeded,
       apply(ctx) {
         t = translator(ctx)
         ctx.effect(() => mountStyle(globalThis.document), 'student-perks: style')
@@ -1390,6 +1631,18 @@ window.__ModuleLoader__.load({
           order: 55,
           locale: NS,
         }, PerksDock))
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'student-perks',
+          order: 65,
+          label: () => t('settings.nav'),
+          locale: NS,
+        }, PerksSettings))
+        ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon',
+          id: 'student-perks',
+          order: 65,
+        }, PerksSettingsIcon))
       },
     }
   },

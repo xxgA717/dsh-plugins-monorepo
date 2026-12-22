@@ -29,5 +29,7 @@ node_modules/
 dist/
 build/
 *.log
+*.bak
+*.bak-*
 .DS_Store
 Thumbs.db

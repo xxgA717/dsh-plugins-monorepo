@@ -267,20 +267,21 @@ export function summarizeAntCredits({ overview, packages = null, balance = null,
  * @returns {Promise<{ plan: string, credits: { remaining: number, total: number, consumed: number, usedPercent?: number, expiresAt?: string }, balance?: { amount: number, text: string, currency: string } }>}
  */
 export async function fetchAntCredits({ cookie, timeoutMs = 15_000, fetchImpl, baseUrl = ANTMASS_BASE_URL }) {
+  const antError = (message, code) => Object.assign(new Error(message), { code })
   const normalized = normalizeAntCookie(cookie)
-  if (normalized === '') throw new Error('还没配置蚂蚁 mass 控制台 Cookie')
+  if (normalized === '') throw antError('还没配置蚂蚁 mass 控制台 Cookie', 'empty')
   const options = { fetchImpl, timeoutMs, baseUrl }
   let user
   try {
     user = await consoleGet('/onexapi/common/spi/userInfo', normalized, options)
   } catch (error) {
     const reason = error?.name === 'TimeoutError' ? `超时（${timeoutMs}ms）` : String(error?.message ?? error)
-    throw new Error(`连不上蚂蚁 mass 控制台：${reason}`)
+    throw antError(`连不上蚂蚁 mass 控制台：${reason}`, error?.name === 'TimeoutError' ? 'timeout' : 'network')
   }
-  if (sessionInvalid(user)) throw new Error('蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie')
-  if (!user.ok) throw new Error(`蚂蚁 mass 控制台返回 HTTP ${String(user.status)}`)
+  if (sessionInvalid(user)) throw antError('蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie', 'cookie-invalid')
+  if (!user.ok) throw antError(`蚂蚁 mass 控制台返回 HTTP ${String(user.status)}`, 'http')
   const tenantId = findTenantId(user.body)
-  if (tenantId === '') throw new Error('蚂蚁 mass 控制台账号信息里没有 tenantId')
+  if (tenantId === '') throw antError('蚂蚁 mass 控制台账号信息里没有 tenantId', 'no-tenant')
 
   const base = `/api/v1/tenants/${encodeURIComponent(tenantId)}`
   let overview
@@ -288,10 +289,10 @@ export async function fetchAntCredits({ cookie, timeoutMs = 15_000, fetchImpl, b
     overview = await consoleGet(`${base}/credit/plan/overview`, normalized, options)
   } catch (error) {
     const reason = error?.name === 'TimeoutError' ? `超时（${timeoutMs}ms）` : String(error?.message ?? error)
-    throw new Error(`连不上蚂蚁 mass 积分接口：${reason}`)
+    throw antError(`连不上蚂蚁 mass 积分接口：${reason}`, error?.name === 'TimeoutError' ? 'timeout' : 'network')
   }
-  if (sessionInvalid(overview)) throw new Error('蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie')
-  if (!overview.ok) throw new Error(`蚂蚁 mass 积分接口返回 HTTP ${String(overview.status)}`)
+  if (sessionInvalid(overview)) throw antError('蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie', 'cookie-invalid')
+  if (!overview.ok) throw antError(`蚂蚁 mass 积分接口返回 HTTP ${String(overview.status)}`, 'http')
 
   // 到期时间、按量余额是附加信息：拿不到不影响主积分显示。
   const extras = await Promise.allSettled([
@@ -300,5 +301,9 @@ export async function fetchAntCredits({ cookie, timeoutMs = 15_000, fetchImpl, b
   ])
   const packages = extras[0].status === 'fulfilled' && extras[0].value.ok ? extras[0].value.body : null
   const balance = extras[1].status === 'fulfilled' && extras[1].value.ok ? extras[1].value.body : null
-  return summarizeAntCredits({ overview: overview.body, packages, balance, now: Date.now() })
+  try {
+    return summarizeAntCredits({ overview: overview.body, packages, balance, now: Date.now() })
+  } catch (error) {
+    throw antError(String(error?.message ?? error), 'format')
+  }
 }

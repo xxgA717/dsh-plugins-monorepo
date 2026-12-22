@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-student-perks",
-  "version": "0.4.0",
+  "version": "0.6.1",
   "type": "module",
-  "description": "Bottom status bar for the Aliyun student coupon / account / cash / credit balance picker, the DeepSeek API balance, the Antmass credit balance, and the current DeepSeek peak/off-peak pricing window.",
+  "description": "Bottom status bar and Settings switches for Aliyun, DeepSeek and Antmass balances, plus the Ant Digital official OpenAPI usage and DeepSeek pricing window.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -14,7 +14,8 @@
     "credits",
     "balance",
     "usage",
-    "billing"
+    "billing",
+    "settings"
   ],
   "author": "xxgA717",
   "repository": {
@@ -33,6 +34,7 @@
     "./aliyun": "./aliyun.js",
     "./antmass": "./antmass.js",
     "./antmass-login": "./antmass-login.js",
+    "./antmass-openapi": "./antmass-openapi.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -43,13 +45,14 @@
     "aliyun.js",
     "antmass.js",
     "antmass-login.js",
+    "antmass-openapi.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md"
   ],
   "scripts": {
-    "test": "node --test test/host.test.js test/client.test.js test/aliyun.test.js test/antmass.test.js test/antmass-login.test.js"
+    "test": "node --test test/host.test.js test/client.test.js test/aliyun.test.js test/antmass.test.js test/antmass-login.test.js test/antmass-openapi.test.js"
   },
   "dsh": {
     "bundle": {

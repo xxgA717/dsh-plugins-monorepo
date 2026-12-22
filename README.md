@@ -6,7 +6,7 @@
 
 | 显示名称 | npm 包名 | 分类 | 功能 |
 | --- | --- | --- | --- |
-| 学生福利状态栏 | `@local/dsh-student-perks` | 用量与福利 | 底部常驻显示阿里云学生券与账户余额、DeepSeek API 余额、蚂蚁 mass 积分和 DeepSeek 峰谷计价时段 |
+| 余额查询 | `@local/dsh-student-perks` | 用量与福利 | 底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分和 DeepSeek 峰谷计价时段；三类余额可独立开关，并展示蚂蚁数科开放平台官方 Token 用量 |
 | 定时任务面板 | `@local/dsh-task-board` | 效率工具 | 在同一个面板管理 DSH 创建的 Windows 计划任务和 DSH 内部定时任务，支持运行、停用、启用、删除、新建、自动删除和批量操作 |
 | 任务邮件提醒 | `@local/dsh-task-mail-notifier` | 通知提醒 | 会话回合结束时用 SMTP 发邮件到手机；侧边栏同时管理邮件提醒、IM 会话免打扰、完成语音和发信邮箱 |
 | 微信富文本渲染 | `@local/dsh-weixin-rich` | 消息增强 | 把微信回答中的 LaTeX、表格和代码块渲染为适合手机阅读的 PNG，并保留 Unicode 纯文本兜底 |
@@ -55,7 +55,7 @@ git+https://github.com/xxgA717/dsh-plugins-monorepo.git
 
 ### 插件提示
 
-- **学生福利状态栏**：装好后从底部胶囊打开对应面板，在界面里配置自己的账号或密钥。仓库不带任何 AccessKey、API Key 或登录会话。
+- **余额查询**：在设置页或底部胶囊打开面板，可分别开启或关闭 DeepSeek、阿里云和蚂蚁 mass 的余额显示；在界面里配置自己的账号或密钥。仓库不带任何 AccessKey、API Key 或登录会话。
 - **定时任务面板**：主要面向 Windows；创建、修改和删除计划任务需要相应系统权限。
 - **任务邮件提醒**：装好后在侧边栏「任务提醒」里填写发信邮箱和 SMTP 授权码。授权码只保存在本机 DSH 数据目录，不进仓库；如果不使用，请在邮箱或插件面板停用提醒。
 - **微信富文本渲染**：供 `@xmanrui/dsh-im` 的微信通道使用，首次启用会按自身逻辑给本机已安装的 dsh-im 打补丁，详情见该包 README。普通网页对话不经过这条通道。

@@ -1,5 +1,5 @@
 /**
- * 面板接口：六个同源端点，由浏览器里的客户端半调用。
+ * 面板接口：八个同源端点，由浏览器里的客户端半调用。
  *
  *   GET  /dsh-student-perks/state.json     读快照（券视图 + 余额缓存）
  *   POST /dsh-student-perks/refresh.json   强制刷新余额
@@ -7,6 +7,8 @@
  *   POST /dsh-student-perks/aliyun.json    改手动券状态（已领取 / 有效期 / 面额 / 链接）
  *   POST /dsh-student-perks/antmass.json   存/清蚂蚁 mass 控制台 Cookie（可顺带刷新）
  *   POST /dsh-student-perks/antmass-login.json  开始 / 取消一键登录，或读最新快照
+ *   POST /dsh-student-perks/antmass-usage.json  存/清官方 OpenAPI 服务账号 AK/SK 与 API Key ID（可刷新用量）
+ *   POST /dsh-student-perks/prefs.json     改余额显示开关（DeepSeek / 阿里云 / 蚂蚁 mass）
  *
  * 写栅栏同 dsh-task-mail-notifier：只有回环 Host 能写。读不设限，但快照里不含明文 Key。
  */
@@ -88,10 +90,10 @@ async function readJson(req) {
 }
 
 /**
- * 注册六个端点。
+ * 注册八个端点。
  * @param {any} webCtx - `ctx.inject(['webServer'], …)` 的子上下文。
  * @param {ReturnType<import('./index.js').createHost>} host - 宿主对象。
- * @returns {Array<() => void>} 六个清理函数（webCtx.effect 也会自己记账）。
+ * @returns {Array<() => void>} 八个清理函数（webCtx.effect 也会自己记账）。
  */
 export function registerRoutes(webCtx, host) {
   const disposers = []
@@ -165,7 +167,7 @@ export function registerRoutes(webCtx, host) {
     const body = await readJson(req)
     const action = typeof body.action === 'string' ? body.action : 'status'
     if (action === 'start') {
-      send(res, 200, host.startAntLogin())
+      send(res, 200, await host.startAntLogin())
       return
     }
     if (action === 'cancel') {
@@ -177,6 +179,27 @@ export function registerRoutes(webCtx, host) {
       return
     }
     throw new Error('action 需要 start、cancel 或 status')
+  })
+
+  mount('POST', '/dsh-student-perks/antmass-usage.json', async (req, res) => {
+    const body = await readJson(req)
+    const patch = {}
+    for (const field of ['accessKeyId', 'accessKeySecret', 'tokenIds']) {
+      if (field in body) patch[field] = body[field]
+    }
+    if (Object.keys(patch).length > 0) await host.setAntUsage(patch)
+    if (body.refresh === true) {
+      send(res, 200, await host.refresh({ force: true }))
+      return
+    }
+    send(res, 200, host.snapshot())
+  })
+
+  mount('POST', '/dsh-student-perks/prefs.json', async (req, res) => {
+    const body = await readJson(req)
+    const patch = {}
+    if ('balances' in body) patch.balances = body.balances
+    send(res, 200, await host.setPrefs(patch))
   })
 
   return disposers

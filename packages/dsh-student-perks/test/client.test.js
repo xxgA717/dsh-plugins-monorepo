@@ -105,7 +105,7 @@ test('slot 注册 + 空状态渲染', (t) => {
   const cleanups = []
   t.after(() => { for (const cleanup of cleanups) cleanup() })
 
-  let registered = null
+  const registrations = new Map()
   const ctx = {
     effect(fn) {
       const cleanup = fn()
@@ -115,23 +115,33 @@ test('slot 注册 + 空状态渲染', (t) => {
     get() { return undefined },
     slots: {
       inject(name, callback) {
-        assert.equal(name, 'shell.bottom')
+        assert.ok(['shell.bottom', 'settings.section', 'settings.section.icon'].includes(name))
         callback()
       },
       register(definition, component) {
-        registered = { definition, component }
+        registrations.set(definition.name, { definition, component })
         return () => {}
       },
     },
   }
   mod.apply(ctx)
 
+  const registered = registrations.get('shell.bottom')
   assert.ok(registered)
   assert.equal(registered.definition.name, 'shell.bottom')
   assert.equal(registered.definition.id, 'student-perks')
   assert.equal(typeof registered.definition.order, 'number')
   assert.equal(typeof registered.definition.locale, 'string')
   assert.equal(typeof registered.component, 'function')
+  const settings = registrations.get('settings.section')
+  assert.ok(settings)
+  assert.equal(settings.definition.id, 'student-perks')
+  assert.match(settings.definition.label(), /Balance lookup|余额查询/)
+  assert.equal(typeof settings.component, 'function')
+  const settingsIcon = registrations.get('settings.section.icon')
+  assert.ok(settingsIcon)
+  assert.equal(typeof settingsIcon.component, 'function')
+  assert.equal(texts(settingsIcon.component({})), '')
 
   // 常驻 HUD：不管有没有会话，四枚胶囊都在，外层是 overlay 里那块自绘的 dock。
   const view = registered.component({})
@@ -170,8 +180,11 @@ test('拿到快照后：胶囊显示 ¥300 与余额，tooltip 带两边摘要',
     },
     get() { return undefined },
     slots: {
-      inject(name, callback) { assert.equal(name, 'shell.bottom'); callback() },
-      register(definition, component) { registered = { definition, component }; return () => {} },
+      inject(_name, callback) { callback() },
+      register(definition, component) {
+        if (definition.name === 'shell.bottom') registered = { definition, component }
+        return () => {}
+      },
     },
   }
   mod.apply(ctx)
@@ -254,6 +267,15 @@ function statefulReact() {
       renderOnce()
       return () => tree
     },
+    /** 结束假组件树：把已登记的 effect cleanup（轮询定时器等）全部执行掉。 */
+    __cleanup() {
+      for (const entry of store.values()) {
+        if (entry !== null && typeof entry === 'object' && typeof entry.cleanup === 'function') {
+          entry.cleanup()
+          entry.cleanup = undefined
+        }
+      }
+    },
   }
 }
 
@@ -299,8 +321,11 @@ test('点开面板：阿里云自动查询那一段渲染出余额与券清单',
     effect(fn) { const cleanup = fn(); t.after(() => { if (typeof cleanup === 'function') cleanup() }); return cleanup },
     get() { return undefined },
     slots: {
-      inject(name, callback) { assert.equal(name, 'shell.bottom'); callback() },
-      register(definition, component) { registered = { definition, component }; return () => {} },
+      inject(_name, callback) { callback() },
+      register(definition, component) {
+        if (definition.name === 'shell.bottom') registered = { definition, component }
+        return () => {}
+      },
     },
   })
   await new Promise((resolve) => { setTimeout(resolve, 30) })
@@ -314,15 +339,16 @@ test('点开面板：阿里云自动查询那一段渲染出余额与券清单',
   assert.match(panelText, /高校学生 300 元无门槛券/) // 券清单
   assert.match(panelText, /已过期|过期/) // 第二张过期券
   assert.match(panelText, /谷期|峰期|off-peak|peak/i) // 面板里也有当前计价时段
-  assert.match(panelText, /蚂蚁 mass 积分/)
+  assert.match(panelText, /蚂蚁数科/)
   assert.match(panelText, /750/) // 蚂蚁积分剩余
   assert.match(panelText, /限量包/) // 当前积分方案
   assert.match(panelText, /12\.50/) // 可选的按量余额
-  assert.match(panelText, /已保存 2 项/) // cookie 只显示项数，不回传明文
   assert.match(panelText, /总额 1000 · 已用 250/)
   assert.match(panelText, /2027-01-15/) // 最早到期日
   assert.equal(nodes(panel).filter((node) => node.props?.['data-card'] === 'antmass').length, 1)
-  assert.match(panelText, /会打开一个专用浏览器窗口/)
+  assert.equal(nodes(panel).filter((node) => node.props?.['data-kind'] === 'ant').length, 1)
+  assert.equal(nodes(panel).filter((node) => ['antmass', 'antusage'].includes(node.props?.['data-kind'])).length, 0)
+  assert.doesNotMatch(panelText, /Cookie|cookie|登录|login/i)
   const alerts = nodes(panel).filter((node) => node.props?.['data-student-perks'] === 'error')
   assert.equal(alerts.length, 0) // 没错误就别渲染红行
 
@@ -436,4 +462,445 @@ test('宿主 refreshMs 配得很大时，客户端按自己的时限补刷', asy
   await new Promise((resolve) => { setTimeout(resolve, 60) })
 
   assert.ok(calls.some((call) => call.url.endsWith('/refresh.json')), `old snapshot should still auto refresh, got ${JSON.stringify(calls)}`)
+})
+
+test('积分失效但官方用量可用：只显示官方用量，不显示过期积分、Cookie 或登录入口，也不自动撞刷新', async (t) => {
+  const now = Date.now()
+  const snapshot = {
+    ok: true,
+    aliyun: { configured: false, refreshedAt: null, stale: false, amount: 300, hasApi: false },
+    antmass: {
+      configured: true, cookieHint: '已保存 2 项', cookieSource: 'state', plan: '限量包',
+      credits: { total: 1000, consumed: 250, remaining: 750, usedPercent: 25, expiresAt: '2027-01-15T00:00:00.000Z' },
+      balance: null, refreshedAt: now - 120_000, error: '蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie',
+      errorCode: 'cookie-invalid', sessionExpired: true, stale: true,
+      login: { active: false, state: 'idle' },
+    },
+    antUsage: {
+      configured: true, keyHint: 'synt…-ak', keySource: 'state', tokens: [{ name: '主要调用' }],
+      totals: { totalCalls: 1234, totalTokens: 1234567, inputTokens: 1000000, outputTokens: 200000, cacheTokens: 34567 },
+      keys: [{ name: '主要调用', totalCalls: 1234, totalTokens: 1234567, inputTokens: 1000000, outputTokens: 200000, cacheTokens: 34567 }],
+      refreshedAt: now - 30_000, error: null, stale: false,
+    },
+    deepseek: { configured: false, currency: 'CNY', total: '', refreshedAt: null, error: null, stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now,
+  }
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), method: String(init?.method ?? 'GET') })
+    return { ok: true, status: 200, async json() { return snapshot }, async text() { return JSON.stringify(snapshot) } }
+  }
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+  const react = statefulReact()
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) {
+      const cleanup = fn()
+      t.after(() => { react.__cleanup(); if (typeof cleanup === 'function') cleanup() })
+      return cleanup
+    },
+    get() { return undefined },
+    slots: {
+      inject(_name, callback) { callback() },
+      register(definition, component) {
+        if (definition.name === 'shell.bottom') registered = { definition, component }
+        return () => {}
+      },
+    },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 30) })
+
+  const current = react.__render(registered.component, {})
+  const chip = byRole(current(), 'chip')[1]
+  assert.match(texts(chip), /Tokens 1\.2M|用量 1\.2M/)
+  assert.doesNotMatch(texts(chip), /积分 750|Credits 750|过期|expired/i)
+  assert.equal(chip.props['data-tone'], undefined)
+  byRole(current(), 'trigger')[0].props.onClick({ stopPropagation() {}, preventDefault() {} })
+  const panel = current()
+  const panelText = texts(panel)
+  assert.match(panelText, /蚂蚁数科/)
+  assert.match(panelText, /1\.2M/)
+  assert.equal(nodes(panel).filter((node) => node.props?.['data-card'] === 'antusage').length, 1)
+  assert.equal(nodes(panel).filter((node) => node.props?.['data-card'] === 'antmass').length, 0)
+  assert.equal(nodes(panel).filter((node) => node.props?.['data-kind'] === 'ant').length, 1)
+  assert.doesNotMatch(panelText, /Cookie|cookie|登录|login|750|限量包/i)
+  assert.equal(byRole(panel, 'error').length, 0)
+  await new Promise((resolve) => { setTimeout(resolve, 50) })
+  assert.equal(calls.some((call) => call.url.endsWith('/refresh.json')), false)
+  assert.ok(calls.some((call) => call.url.endsWith('/state.json')))
+})
+
+test('蚂蚁数科合并面板：同一区块同时显示官方 Token 用量与仍有效的积分，不出现 Cookie 或登录', async (t) => {
+  const now = Date.now()
+  const snapshot = {
+    ok: true,
+    aliyun: { configured: false, refreshedAt: null, stale: false, amount: 300, hasApi: false },
+    antmass: {
+      configured: true, cookieHint: '已保存 2 项', cookieSource: 'state', plan: '限量包',
+      credits: { total: 1000, consumed: 250, remaining: 750, usedPercent: 25, expiresAt: '2027-01-15T00:00:00.000Z' },
+      balance: null, refreshedAt: now - 60_000, error: null, errorCode: null, sessionExpired: false, stale: false,
+      login: { active: false, state: 'idle' },
+    },
+    antUsage: {
+      configured: true, keyHint: 'synt…-ak', keySource: 'state',
+      tokens: [{ name: '主要调用' }, { name: '备用 Key' }],
+      totals: { totalCalls: 1234, totalTokens: 1234567, inputTokens: 1000000, outputTokens: 200000, cacheTokens: 34567 },
+      keys: [
+        { name: '主要调用', totalCalls: 1000, totalTokens: 1000000, inputTokens: 800000, outputTokens: 160000, cacheTokens: 40000 },
+        { name: '备用 Key', totalCalls: 234, totalTokens: 234567, inputTokens: 200000, outputTokens: 40000, cacheTokens: 0 },
+      ],
+      periodStart: now - 86_400_000, periodEnd: now - 120_000,
+      refreshedAt: now - 60_000, error: null, stale: false,
+    },
+    deepseek: { configured: false, currency: 'CNY', total: '', refreshedAt: null, error: null, stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now,
+  }
+  globalThis.fetch = async () => ({ ok: true, status: 200, async json() { return snapshot }, async text() { return JSON.stringify(snapshot) } })
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+  const react = statefulReact()
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) {
+      const cleanup = fn()
+      t.after(() => { react.__cleanup(); if (typeof cleanup === 'function') cleanup() })
+      return cleanup
+    },
+    get() { return undefined },
+    slots: {
+      inject(_name, callback) { callback() },
+      register(definition, component) {
+        if (definition.name === 'shell.bottom') registered = { definition, component }
+        return () => {}
+      },
+    },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 30) })
+  const current = react.__render(registered.component, {})
+  assert.equal(byRole(current(), 'chip').length, 4) // 常驻栏仍只有原来的四枚胶囊
+  assert.match(texts(byRole(current(), 'chip')[1]), /750/)
+  byRole(current(), 'trigger')[0].props.onClick({ stopPropagation() {}, preventDefault() {} })
+  const panel = current()
+  const panelText = texts(panel)
+  assert.match(panelText, /蚂蚁数科/)
+  const sections = nodes(panel).filter((node) => node.props?.['data-student-perks'] === 'section'
+    && ['ant', 'antmass', 'antusage'].includes(node.props?.['data-kind']))
+  assert.equal(sections.length, 1)
+  assert.equal(sections[0].props['data-kind'], 'ant')
+  const seen = {}
+  for (const kind of ['antusage', 'antmass']) {
+    const cards = nodes(panel).filter((node) => node.props?.['data-card'] === kind)
+    assert.equal(cards.length, 1)
+    seen[kind] = cards[0]
+  }
+  assert.match(texts(seen.antusage), /1\.2M/)
+  assert.match(texts(seen.antusage), /1,234 calls|1,234 次调用/)
+  assert.match(texts(seen.antmass), /750/)
+  assert.match(texts(seen.antmass), /限量包/)
+  assert.match(panelText, /1,000,000/)
+  assert.match(panelText, /主要调用/)
+  assert.match(panelText, /备用 Key/)
+  assert.match(panelText, /synt…-ak/)
+  assert.doesNotMatch(panelText, /Cookie|cookie|登录|login/i)
+  assert.equal(byRole(panel, 'notice').length, 0)
+  assert.equal(byRole(panel, 'error').length, 0)
+  assert.equal(byRole(panel, 'button').filter((button) => button.props['data-usage-action'] === 'clear').length, 1)
+})
+
+test('官方模型用量：未配置时输入 AK/SK 与可选 tokenIds，保存走专用端点并脱敏显示', async (t) => {
+  const now = Date.now()
+  const empty = {
+    ok: true,
+    aliyun: { configured: false, refreshedAt: null, stale: false, amount: 300, hasApi: false },
+    antmass: { configured: false, error: null, login: { active: false, state: 'idle' } },
+    antUsage: { configured: false, keyHint: '', keySource: null, tokens: [], totals: null, keys: [], refreshedAt: null, error: null, stale: true },
+    deepseek: { configured: false, currency: 'CNY', total: '', refreshedAt: null, error: null, stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now,
+  }
+  const saved = {
+    ...empty,
+    antUsage: {
+      configured: true, keyHint: 'synt…-ak', keySource: 'state', tokens: [{ name: '主要调用' }],
+      totals: { totalCalls: 3, totalTokens: 150, inputTokens: 100, outputTokens: 40, cacheTokens: 10 },
+      keys: [{ name: '主要调用', totalCalls: 3, totalTokens: 150, inputTokens: 100, outputTokens: 40, cacheTokens: 10 }],
+      refreshedAt: now, error: null, stale: false,
+    },
+  }
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const href = String(url)
+    const method = String(init?.method ?? 'GET')
+    calls.push({ url: href, method, body: init?.body })
+    const body = method === 'POST' && href.endsWith('/antmass-usage.json') ? saved : empty
+    return { ok: true, status: 200, async json() { return body }, async text() { return JSON.stringify(body) } }
+  }
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+  const react = statefulReact()
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) {
+      const cleanup = fn()
+      t.after(() => { react.__cleanup(); if (typeof cleanup === 'function') cleanup() })
+      return cleanup
+    },
+    get() { return undefined },
+    slots: {
+      inject(_name, callback) { callback() },
+      register(definition, component) {
+        if (definition.name === 'shell.bottom') registered = { definition, component }
+        return () => {}
+      },
+    },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 30) })
+  const current = react.__render(registered.component, {})
+  byRole(current(), 'trigger')[0].props.onClick({ stopPropagation() {}, preventDefault() {} })
+  let panel = current()
+  assert.match(texts(panel), /AK\/SK not configured|未配置 AK\/SK/)
+  const usageInput = (field) => nodes(panel).find((node) => node.type === 'input' && node.props?.['data-usage-field'] === field)
+  assert.ok(usageInput('id'))
+  assert.equal(usageInput('secret').props.type, 'password')
+  const saveButton = () => nodes(panel).find((node) => node.type === 'button' && node.props?.['data-usage-action'] === 'save')
+  assert.equal(saveButton().props.disabled, true)
+  usageInput('id').props.onChange({ target: { value: 'synthetic-input-ak' } })
+  panel = current()
+  usageInput('secret').props.onChange({ target: { value: 'synthetic-input-sk' } })
+  panel = current()
+  usageInput('tokenIds').props.onChange({ target: { value: 'token-a，token-b' } })
+  panel = current()
+  assert.equal(saveButton().props.disabled, false)
+  saveButton().props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 30) })
+  const posted = calls.filter((call) => call.method === 'POST')
+  assert.equal(posted.length, 1)
+  assert.ok(posted[0].url.endsWith('/antmass-usage.json'))
+  assert.deepEqual(JSON.parse(posted[0].body), {
+    accessKeyId: 'synthetic-input-ak', accessKeySecret: 'synthetic-input-sk', tokenIds: 'token-a，token-b',
+  })
+  panel = current()
+  const rendered = texts(panel)
+  assert.match(rendered, /synt…-ak/)
+  assert.match(rendered, /150/)
+  assert.equal(rendered.includes('synthetic-input-sk'), false)
+  assert.equal(rendered.includes('synthetic-input-ak'), false)
+  assert.equal(nodes(panel).filter((node) => node.props?.['data-usage-field'] === 'secret').length, 0)
+})
+
+test('只配了官方 AK/SK 时，客户端也会自动补刷用量缓存', async (t) => {
+  const cleanups = []
+  t.after(() => { for (const cleanup of cleanups) cleanup() })
+  const stale = {
+    ok: true,
+    aliyun: { configured: false, refreshedAt: null, stale: false, amount: 300, hasApi: false },
+    antmass: { configured: false, error: null, login: { active: false, state: 'idle' } },
+    antUsage: { configured: true, refreshedAt: null, error: null, stale: true },
+    deepseek: { configured: false, refreshedAt: null, error: null, stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now: Date.now(),
+  }
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const href = String(url)
+    calls.push({ url: href, method: String(init?.method ?? 'GET') })
+    return { ok: true, status: 200, async json() { return stale }, async text() { return JSON.stringify(stale) } }
+  }
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  const own = loads[0].factory(require_)
+  own.apply({
+    effect(fn) {
+      const cleanup = fn()
+      if (typeof cleanup === 'function') cleanups.push(cleanup)
+      return cleanup
+    },
+    get() { return undefined },
+    slots: {
+      inject(_name, callback) { callback() },
+      register() { return () => {} },
+    },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 60) })
+  assert.ok(calls.some((call) => call.url.endsWith('/refresh.json') && call.method === 'POST'))
+})
+
+test('设置页：三个余额开关独立保存，数量与开关状态同步更新', async (t) => {
+  const cleanups = []
+  const balances = { deepseek: true, aliyun: true, antmass: true }
+  const writes = []
+  let current = {
+    ok: true,
+    prefs: { aliyunMetric: 'coupon', balances: { ...balances } },
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now: Date.now(),
+  }
+  const reply = async () => ({ ok: true, status: 200, async json() { return current }, async text() { return JSON.stringify(current) } })
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/prefs.json')) {
+      assert.equal(init.method, 'POST')
+      const patch = JSON.parse(init.body)
+      writes.push(patch)
+      for (const [id, value] of Object.entries(patch.balances)) balances[id] = value
+      current = { ...current, prefs: { ...current.prefs, balances: { ...balances } } }
+    }
+    return reply()
+  }
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  const react = statefulReact()
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  const registered = new Map()
+  own.apply({
+    effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
+    get() { return undefined },
+    slots: {
+      inject(_name, callback) { callback() },
+      register(definition, component) { registered.set(definition.name, { definition, component }); return () => {} },
+    },
+  })
+  t.after(() => { react.__cleanup(); for (const cleanup of cleanups.reverse()) cleanup() })
+  await new Promise((resolve) => { setTimeout(resolve, 25) })
+
+  const settings = registered.get('settings.section')
+  const icon = registered.get('settings.section.icon')
+  assert.equal(settings.definition.id, 'student-perks')
+  assert.match(String(settings.definition.label()), /余额查询|Balance lookup/i)
+  assert.match(texts(icon.component({})), /^$/)
+  const currentTree = react.__render(settings.component, {})
+  let tree = currentTree()
+  let text = texts(tree)
+  assert.match(text, /3 of 3 shown|已开启 3 \/ 3/)
+  assert.match(text, /DeepSeek|阿里云|Aliyun/i)
+  assert.match(text, /蚂蚁|Ant mass/i)
+  assert.match(text, /OpenAPI|Token/i)
+  const switches = () => nodes(currentTree()).filter((node) => node.props?.role === 'switch')
+  assert.deepEqual(switches().map((node) => [node.props['data-setting'], node.props['aria-checked']]), [
+    ['deepseek', true], ['aliyun', true], ['antmass', true],
+  ])
+
+  for (const [id, index] of [['deepseek', 0], ['aliyun', 1], ['antmass', 2]]) {
+    switches()[index].props.onClick()
+    await new Promise((resolve) => { setTimeout(resolve, 15) })
+    assert.deepEqual(writes.at(-1), { balances: { [id]: false } }) // 每次只改被点的那一路
+    assert.equal(switches()[index].props['aria-checked'], false)
+    assert.equal(switches()[index].props.disabled, false)
+  }
+  tree = currentTree()
+  text = texts(tree)
+  assert.match(text, /0 of 3 shown|已开启 0 \/ 3/)
+  assert.equal(writes.length, 3)
+  assert.deepEqual(balances, { deepseek: false, aliyun: false, antmass: false })
+  assert.equal(nodes(tree).filter((node) => node.props?.['role'] === 'status').length, 0)
+
+  // 再打开阿里云，不应顺带改回其他两路。
+  switches()[1].props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 15) })
+  assert.deepEqual(writes.at(-1), { balances: { aliyun: true } })
+  assert.match(texts(currentTree()), /1 of 3 shown|已开启 1 \/ 3/)
+  assert.deepEqual(switches().map((node) => node.props['aria-checked']), [false, true, false])
+})
+
+test('关闭的余额不触发自动补刷；官方 Token 用量不受三路余额开关影响', () => {
+  const now = 2_000_000_000_000
+  const stale = { configured: true, refreshedAt: 0, stale: false }
+  const hidden = { prefs: { balances: { deepseek: false, aliyun: false, antmass: false } }, deepseek: stale, aliyun: stale, antmass: stale }
+  assert.deepEqual(mod.balanceVisibility(undefined), { deepseek: true, aliyun: true, antmass: true })
+  assert.deepEqual(mod.balanceVisibility(hidden), { deepseek: false, aliyun: false, antmass: false })
+  assert.equal(mod.autoRefreshNeeded(hidden, now), false)
+  for (const id of ['deepseek', 'aliyun', 'antmass']) {
+    const only = { ...hidden, prefs: { balances: { ...hidden.prefs.balances, [id]: true } } }
+    assert.equal(mod.autoRefreshNeeded(only, now), true)
+  }
+  // 用量的配置情况与展示开关无关，即使三路全关也要继续更新。
+  assert.equal(mod.autoRefreshNeeded({ ...hidden, antUsage: stale }, now), true)
+  assert.equal(mod.autoRefreshNeeded({ ...hidden, antUsage: { ...stale, refreshedAt: now } }, now), false)
+  assert.equal(mod.autoRefreshNeeded({ ...hidden, deepseek: { configured: false, stale: true }, antUsage: { configured: false, stale: true } }, now), false)
+})
+
+test('三路余额关闭后，状态栏与福利面板只保留开放平台 Token 用量', async (t) => {
+  const cleanups = []
+  t.after(() => { for (const cleanup of cleanups.reverse()) cleanup?.() })
+  const now = Date.now()
+  const snapshot = {
+    ok: true,
+    prefs: { balances: { deepseek: false, aliyun: false, antmass: false } },
+    deepseek: { configured: true, mode: 'apikey', keyHint: 'sk-12…cdef', keySource: 'state', currency: 'CNY', total: '12.34', granted: '2.00', toppedUp: '10.34', available: true, refreshedAt: now, error: null, stale: false },
+    aliyun: { configured: true, keyHint: 'LTAI…9x2f', keySource: 'state', amount: 300, claimed: true, expiresAt: '2027-01-20', expired: false, daysLeft: 62, refreshToke: 'x', refreshedAt: now, error: null, stale: false, cash: { available: '48.60', currency: 'CNY' } },
+    antmass: { configured: true, cookieHint: '已保存 2 项', cookieSource: 'state', plan: '限量包', credits: { total: 1000, consumed: 250, remaining: 750, usedPercent: 25 }, refreshedAt: now, error: null, stale: false },
+    antUsage: { configured: true, keyHint: 'synthetic…9000', keySource: 'state', tokens: [{ name: 'dsh' }], totals: { totalCalls: 12, totalTokens: 345678, inputTokens: 100000, outputTokens: 45678, cacheTokens: 200000 }, keys: [{ name: 'dsh', totalCalls: 12, totalTokens: 345678, inputTokens: 100000, outputTokens: 45678, cacheTokens: 200000 }], periodStart: now - 86_400_000, periodEnd: now, refreshedAt: now, error: 'offline', stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now,
+  }
+  globalThis.fetch = async () => ({ ok: true, status: 200, async json() { return snapshot }, async text() { return JSON.stringify(snapshot) } })
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+  const react = statefulReact()
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
+    get() { return undefined },
+    slots: { inject(_name, callback) { callback() }, register(definition, component) { if (definition.name === 'shell.bottom') registered = { definition, component }; return () => {} } },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 25) })
+  const current = react.__render(registered.component, {})
+  try {
+    const before = current()
+    const chips = nodes(before).filter((node) => node.props?.['data-student-perks'] === 'chip' && node.props?.['data-period'] === undefined)
+    assert.equal(chips.length, 1) // 三路余额全部隐藏，只留始终开放的计价时段
+    assert.match(texts(chips[0]), /345\.7K|345,678/)
+    assert.doesNotMatch(texts(byRole(before, 'trigger')[0]), /¥12\.34|¥300|750|12\.34/)
+    const trigger = byRole(before, 'trigger')[0]
+    trigger.props.onClick({ stopPropagation() {}, preventDefault() {} })
+    const panel = current()
+    const cards = nodes(panel).filter((node) => node.props?.['data-card'] !== undefined).map((node) => node.props['data-card'])
+    assert.deepEqual(cards, ['antusage'])
+    assert.equal(nodes(panel).filter((node) => node.props?.['data-kind'] === 'deepseek').length, 0)
+    assert.match(texts(panel), /345\.7K/)
+    assert.match(texts(panel), /输入 100,000 · 输出 45,678 · 缓存 200,000|input 100,000 · output 45,678 · cache 200,000/)
+    assert.match(texts(panel), /offline/)
+    assert.doesNotMatch(texts(panel), /Cookie|cookie|登录|login/i)
+  } finally {
+    react.__cleanup()
+  }
 })

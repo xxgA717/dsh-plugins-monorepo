@@ -19,6 +19,9 @@ const LOGIN_TIMEOUT_MS = 10 * 60 * 1000
 const LOGIN_POLL_MS = 2000
 const LOGIN_RECHECK_MS = 10_000
 const LOGIN_START_TIMEOUT_MS = 20_000
+// 会话 Cookie 原本没有到期时间，浏览器一关就丢。给它续成持久 Cookie，
+// 让后面常驻的无头浏览器还能带着同一套登录态去换新的授权 Cookie。
+const PERSIST_COOKIE_SECONDS = 30 * 24 * 60 * 60
 
 /** 只回放浏览器会发给 maas.antdigital.com 的 Cookie。 */
 export function isConsoleCookieDomain(domain) {
@@ -58,6 +61,41 @@ export function cookieHeaderFromJar(cookies, now = Date.now()) {
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([name, entry]) => `${name}=${entry.cookie.value}`)
     .join('; ')
+}
+
+/**
+ * 把浏览器里的全部 Cookie 转成 Storage.setCookies 能写回的持久 Cookie（跨域 SSO 也保留）。
+ * 只延长原本的会话 Cookie；已有到期时间的保持原样，已过期的丢掉。
+ * @param {unknown} cookies - Storage.getCookies 的 cookies。
+ * @param {number} [now] - 当前毫秒时间戳。
+ */
+export function persistentJarCookies(cookies, now = Date.now()) {
+  if (!Array.isArray(cookies)) return []
+  const nowSeconds = Math.floor(now / 1000)
+  const result = []
+  for (const cookie of cookies) {
+    if (cookie === null || typeof cookie !== 'object') continue
+    if (typeof cookie.name !== 'string' || cookie.name === '' || typeof cookie.value !== 'string') continue
+    if (typeof cookie.domain !== 'string' || cookie.domain === '') continue
+    if (typeof cookie.expires === 'number' && cookie.expires > 0 && cookie.expires <= nowSeconds) continue
+    const entry = {
+      name: cookie.name,
+      value: cookie.value,
+      domain: cookie.domain,
+      path: typeof cookie.path === 'string' && cookie.path !== '' ? cookie.path : '/',
+      secure: cookie.secure === true,
+      httpOnly: cookie.httpOnly === true,
+      expires: typeof cookie.expires === 'number' && cookie.expires > nowSeconds
+        ? cookie.expires
+        : nowSeconds + PERSIST_COOKIE_SECONDS,
+    }
+    if (cookie.sameSite === 'Strict' || cookie.sameSite === 'Lax' || cookie.sameSite === 'None') entry.sameSite = cookie.sameSite
+    if (cookie.partitionKey !== null && typeof cookie.partitionKey === 'object' && typeof cookie.partitionKey.topLevelSite === 'string') {
+      entry.partitionKey = cookie.partitionKey
+    }
+    result.push(entry)
+  }
+  return result
 }
 
 /** Windows / macOS / Linux 上可能装着的 Chromium 系浏览器。 */
@@ -106,8 +144,8 @@ export function defaultAntLoginProfileDir() {
   return join(process.env.XDG_CONFIG_HOME || join(home, '.config'), 'dsh-student-perks', 'antmass-browser-profile')
 }
 
-/** 小型 CDP 客户端：只用到 Storage.getCookies 与 Browser.close。 */
-function connectCdp(wsUrl, WebSocketImpl) {
+/** 小型 CDP 客户端：读取可见登录窗口的 Cookie。 */
+export function connectCdp(wsUrl, WebSocketImpl) {
   return new Promise((resolve, reject) => {
     const Socket = WebSocketImpl ?? globalThis.WebSocket
     if (typeof Socket !== 'function') {
@@ -260,6 +298,20 @@ export function createAntLogin(options) {
     }
   }
 
+  const notifyClosed = (target) => {
+    if (target.notified === true) return
+    target.notified = true
+    if (typeof options.onClosed !== 'function') return
+    try {
+      const pending = options.onClosed(snapshot(target))
+      if (pending !== null && typeof pending?.catch === 'function') {
+        pending.catch((error) => { warn(`student-perks: 蚂蚁 mass 登录收尾失败：${String(error?.message ?? error)}`) })
+      }
+    } catch (error) {
+      warn(`student-perks: 蚂蚁 mass 登录收尾失败：${String(error?.message ?? error)}`)
+    }
+  }
+
   const closeBrowser = async (target) => {
     if (target.closing === true) return
     target.closing = true
@@ -277,6 +329,7 @@ export function createAntLogin(options) {
       }
     }
     target.closing = false
+    notifyClosed(target)
   }
 
   const failLogin = (target, code, message) => {
@@ -305,6 +358,14 @@ export function createAntLogin(options) {
       })
       if (session !== target || target.state !== 'waiting') return
       if (!check.ok) return
+      // 查询用的 Cookie 仍是内存里的完整浏览器 jar；落盘延长的只是它的有效期。
+      try {
+        const persistent = persistentJarCookies(result.cookies)
+        if (persistent.length > 0) await cdp.call('Storage.setCookies', { cookies: persistent })
+      } catch (error) {
+        warn(`student-perks: 蚂蚁 mass 登录 Cookie 持久化失败：${String(error?.message ?? error)}`)
+      }
+      if (session !== target || target.state !== 'waiting') return
       await options.onCookie(cookie)
       if (session !== target || target.state !== 'waiting') return
       setState(target, 'success')
@@ -378,6 +439,7 @@ export function createAntLogin(options) {
       exitedPromise: undefined,
       resolveExit: undefined,
       closing: false,
+      notified: false,
       polling: false,
       lastCookie: '',
       lastCheckAt: 0,
@@ -390,12 +452,14 @@ export function createAntLogin(options) {
     const executable = findBrowser(env, platform)
     if (executable === undefined) {
       setState(target, 'failed', 'browser-not-found', '没有找到 Microsoft Edge 或 Google Chrome')
+      notifyClosed(target)
       return snapshot(target)
     }
     try {
       mkdirSync(profileDir, { recursive: true, mode: 0o700 })
     } catch {
       setState(target, 'failed', 'browser-start', '无法创建登录浏览器配置目录')
+      notifyClosed(target)
       return snapshot(target)
     }
     target.profileDir = profileDir
@@ -417,6 +481,7 @@ export function createAntLogin(options) {
     } catch (error) {
       warn(`student-perks: 登录浏览器启动失败：${String(error?.message ?? error)}`)
       setState(target, 'failed', 'browser-start', '登录浏览器启动失败')
+      notifyClosed(target)
       return snapshot(target)
     }
     target.child = child
@@ -436,6 +501,7 @@ export function createAntLogin(options) {
           try { target.cdp.close() } catch { /* ignore */ }
           target.cdp = undefined
         }
+        notifyClosed(target)
       }
     })
     void runLoginSession(target)

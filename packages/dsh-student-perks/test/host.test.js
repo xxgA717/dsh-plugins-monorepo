@@ -326,8 +326,8 @@ test('routes：读快照、刷新、写券、写 Key、四种拒绝', async () =
   const host = perks.createHost(perks.normalizeConfig({ stateFile }), { fetchImpl: fakeFetch(okBalance) })
   const { webCtx, routes } = makeWeb()
   const dispose = registerRoutes(webCtx, host)
-  assert.equal(routes.size, 6)
-  assert.equal(dispose.length, 6)
+  assert.equal(routes.size, 8)
+  assert.equal(dispose.length, 8)
 
   const get = routes.get('/dsh-student-perks/state.json')
   const res1 = makeRes()
@@ -379,9 +379,20 @@ test('routes：读快照、刷新、写券、写 Key、四种拒绝', async () =
   assert.equal(res8.status, 400)
   assert.match(String(res8.payload.error), /YYYY-MM-DD/)
 
+  const prefs = routes.get('/dsh-student-perks/prefs.json')
+  const res9 = makeRes()
+  await prefs.handler(makeReq('POST', JSON.stringify({ balances: { antmass: false } })), res9)
+  assert.equal(res9.status, 200)
+  assert.deepEqual(res9.payload.prefs.balances, { deepseek: true, aliyun: true, antmass: false })
+  const res10 = makeRes()
+  await prefs.handler(makeReq('POST', JSON.stringify({ balances: { deepseek: 'off' } })), res10)
+  assert.equal(res10.status, 400)
+  assert.match(String(res10.payload.error), /布尔值/)
+
   const saved = JSON.parse(readFileSync(stateFile, 'utf8'))
   assert.equal(saved.deepseek.apiKey, 'sk-routes-000009')
   assert.equal(saved.aliyun.claimed, true)
+  assert.deepEqual(saved.prefs.balances, { deepseek: true, aliyun: true, antmass: false })
   host.stop()
 })
 
@@ -405,12 +416,13 @@ test('主数字选哪个钱包：记住选择、落盘、坏值报错', async ()
   assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).prefs.aliyunMetric, 'available')
 
   // 旧文件没有 prefs 也能读
-  assert.deepEqual(perks.mergeState({ version: 2, aliyun: {} }).prefs, { aliyunMetric: 'coupon' })
-  assert.deepEqual(perks.sanitizePrefs({ aliyunMetric: 'nope' }), { aliyunMetric: 'coupon' })
+  const allOn = { deepseek: true, aliyun: true, antmass: true }
+  assert.deepEqual(perks.mergeState({ version: 2, aliyun: {} }).prefs, { aliyunMetric: 'coupon', balances: allOn })
+  assert.deepEqual(perks.sanitizePrefs({ aliyunMetric: 'nope' }), { aliyunMetric: 'coupon', balances: allOn })
   host.stop()
 })
 
-test('apply 挂满六个端点，controlRoute:false 时一个都不挂', () => {
+test('apply 挂满八个端点，controlRoute:false 时一个都不挂', () => {
   const runApply = (config) => {
     const routes = new Map()
     const webCtx = {
@@ -430,8 +442,10 @@ test('apply 挂满六个端点，controlRoute:false 时一个都不挂', () => {
   assert.deepEqual([...on.keys()].sort(), [
     '/dsh-student-perks/aliyun.json',
     '/dsh-student-perks/antmass-login.json',
+    '/dsh-student-perks/antmass-usage.json',
     '/dsh-student-perks/antmass.json',
     '/dsh-student-perks/deepseek.json',
+    '/dsh-student-perks/prefs.json',
     '/dsh-student-perks/refresh.json',
     '/dsh-student-perks/state.json',
   ])
@@ -497,5 +511,77 @@ test('账号接口 401 时提示登录过期', async () => {
   const host = perks.createHost(cfg, { fetchImpl })
   const snap = await host.refresh({ force: true })
   assert.match(String(snap.deepseek.error), /登录已过期/)
+  host.stop()
+})
+
+test('余额显示偏好：默认全开、部分更新、落盘并可重新读取', async () => {
+  const stateFile = join(home, 'prefs', 'state.json')
+  const host = perks.createHost(perks.normalizeConfig({ stateFile, autoRefresh: false }), { fetchImpl: fakeFetch(okBalance) })
+  const allOn = { deepseek: true, aliyun: true, antmass: true }
+  assert.deepEqual(host.snapshot().prefs.balances, allOn)
+
+  await host.setAliyun({ metric: 'cash' })
+  const saved = await host.setPrefs({ balances: { aliyun: false } })
+  assert.deepEqual(saved.prefs, { aliyunMetric: 'cash', balances: { deepseek: true, aliyun: false, antmass: true } })
+  assert.deepEqual(JSON.parse(readFileSync(stateFile, 'utf8')).prefs, saved.prefs)
+
+  // 非布尔值整次拒绝，不会把原来的开关改掉。
+  await assert.rejects(() => host.setPrefs({ balances: { deepseek: 'false' } }), /布尔值/)
+  await assert.rejects(() => host.setPrefs({ balances: [] }), /需要对象/)
+  assert.deepEqual(host.snapshot().prefs, saved.prefs)
+
+  assert.deepEqual(perks.sanitizePrefs({ balances: { deepseek: false, aliyun: 'off', antmass: 0 } }).balances,
+    { deepseek: false, aliyun: true, antmass: true })
+  assert.deepEqual(perks.sanitizePrefs({ aliyunMetric: 'cash', balances: null }).balances, allOn)
+
+  const reloaded = perks.createHost(perks.normalizeConfig({ stateFile, autoRefresh: false }), { fetchImpl: fakeFetch(okBalance) })
+  assert.deepEqual(reloaded.snapshot().prefs, saved.prefs)
+  host.stop()
+  reloaded.stop()
+})
+
+test('宿主侧按开关跳过查询：即使强制刷新，关闭的来源也不发请求', async () => {
+  const stateFile = join(home, 'prefs-gating', 'state.json')
+  const cfg = perks.normalizeConfig({
+    stateFile,
+    autoRefresh: false,
+    apiKey: 'sk-synthetic-settings-0001',
+    aliyunAccessKeyId: 'synthetic-aliyun-id',
+    aliyunAccessKeySecret: 'synthetic-aliyun-secret',
+    antCookie: 'sid=synthetic-cookie',
+  })
+  const fetchImpl = fakeFetch(okBalance)
+  const host = perks.createHost(cfg, { fetchImpl })
+  const hostsSince = (start) => [...new Set(fetchImpl.calls.slice(start).map((call) => new URL(call.url).hostname))]
+
+  await host.setPrefs({ balances: { deepseek: false, aliyun: false, antmass: false } })
+  const silent = await host.refresh({ force: true })
+  assert.equal(fetchImpl.calls.length, 0)
+  assert.equal(silent.deepseek.error, null) // 主动关闭不等于缺 Key 报错
+  assert.equal(silent.aliyun.error, null)
+  assert.equal(silent.antmass.error, null)
+
+  await host.setPrefs({ balances: { deepseek: true } })
+  let start = fetchImpl.calls.length
+  await host.refresh({ force: true })
+  assert.deepEqual(hostsSince(start), ['api.deepseek.com'])
+
+  await host.setPrefs({ balances: { deepseek: false, aliyun: true } })
+  start = fetchImpl.calls.length
+  await host.refresh({ force: true })
+  assert.ok(fetchImpl.calls.length > start)
+  assert.deepEqual(hostsSince(start), ['business.aliyuncs.com'])
+
+  await host.setPrefs({ balances: { aliyun: false, antmass: true } })
+  start = fetchImpl.calls.length
+  await host.refresh({ force: true })
+  assert.ok(fetchImpl.calls.length > start)
+  assert.deepEqual(hostsSince(start), ['maas.antdigital.com'])
+
+  // 普通刷新也遵守同一套开关。
+  await host.setPrefs({ balances: { antmass: false } })
+  start = fetchImpl.calls.length
+  await host.refresh()
+  assert.equal(fetchImpl.calls.length, start)
   host.stop()
 })

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Student perks, Antmass credits and balances",
-    "description": "Four small pills in the bottom status bar: 🎓 Aliyun student coupon and account balance, 🐜 Antmass Token Plan credits, 💳 DeepSeek API balance, and 🌙/☀️ the DeepSeek pricing window. Open the panel for Aliyun coupons and balances, Antmass remaining / total / used credits, plan, earliest expiry and pay-as-you-go balance, or DeepSeek balances and refresh time. Antmass supports a dedicated browser login window or a pasted console Cookie; the Cookie is sent only to maas.antdigital.com. Secrets entered in the panel live only in the local state file, and the panel returns only redacted hints. Turning the bundle off removes the four pills and the six /dsh-student-perks/*.json endpoints; the local state file stays on disk."
+    "title": "Balance lookup, Ant credits, official usage and balance switches",
+    "description": "Four small pills in the bottom status bar: 🎓 Aliyun student coupon, 🐜 Ant Digital usage or credits, 💳 DeepSeek API balance, and 🌙/☀️ the DeepSeek pricing window. Open Balance lookup for Aliyun coupons and balances and a single Ant Digital section. It queries official model tokens and call counts with a service-account AK/SK and shows still-valid mass credits beside them. Settings → Balance lookup independently shows or hides DeepSeek balance, Aliyun balance and Ant mass credits in the bar and panel, and pauses scheduled queries for hidden sources; official Token usage stays available. Credentials go only to their official hosts and stay in the local state file; the panel shows only redacted hints. Turning the bundle off removes the four pills and the eight /dsh-student-perks/*.json endpoints; the local state file stays on disk."
   }
 }

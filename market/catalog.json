@@ -5,8 +5,8 @@
     "zh-cn": "xxgA717 的 DSH 插件集"
   },
   "description": {
-    "en": "Five DeepSeek Harness plugins for usage tracking, scheduled tasks, turn notifications, rich Weixin replies, and workspace defaults.",
-    "zh-cn": "收录 5 个 DeepSeek Harness 插件：学生福利状态栏、定时任务面板、任务邮件提醒、微信富文本渲染与工作区默认模型。"
+    "en": "Five DeepSeek Harness plugins for usage and balance tracking, scheduled tasks, turn notifications, rich Weixin replies, and workspace defaults.",
+    "zh-cn": "收录 5 个 DeepSeek Harness 插件：余额查询、定时任务面板、任务邮件提醒、微信富文本渲染与工作区默认模型。"
   },
   "categories": [
     {
@@ -49,12 +49,12 @@
     {
       "directory": "packages/dsh-student-perks",
       "title": {
-        "en": "Student perks status bar",
-        "zh-cn": "学生福利状态栏"
+      "en": "Balance lookup",
+      "zh-cn": "余额查询"
       },
       "description": {
-        "en": "A persistent bottom status bar for Aliyun student coupons and balances, DeepSeek API balance, Antmass credits, and the current DeepSeek pricing window.",
-        "zh-cn": "在窗口底部常驻显示阿里云学生券与账户余额、DeepSeek API 余额、蚂蚁 mass 积分和当前 DeepSeek 计价时段。"
+      "en": "A persistent bottom status bar with independent switches for DeepSeek API balance, Aliyun student coupons and balances, and Antmass credits, plus official Ant Digital Token usage and the DeepSeek pricing window.",
+      "zh-cn": "在窗口底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分和 DeepSeek 计价时段；三类余额可在设置中独立开关，并展示蚂蚁数科开放平台官方 Token 用量。"
       },
       "category": "usage",
       "icon": "icon.svg"

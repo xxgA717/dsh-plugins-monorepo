@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import {
   isConsoleCookieDomain,
   cookieHeaderFromJar,
+  persistentJarCookies,
   browserCandidates,
   findBrowser,
   defaultAntLoginProfileDir,
@@ -96,6 +97,9 @@ function makeHarness({ profileDir, cookies = [], fetchImpl, socketError = false 
       })
       if (message.method === 'Storage.getCookies') {
         respond({ cookies: this.jar() })
+      } else if (message.method === 'Storage.setCookies') {
+        this.persistedCookies = message.params?.cookies
+        respond({})
       } else if (message.method === 'Browser.close') {
         child.finish()
         respond({})
@@ -243,6 +247,17 @@ test('一键登录：复用专用 profile，轮询只在 Cookie 变化或复查�
   assert.ok(socket.sent.some((message) => message.method === 'Browser.close'))
   assert.equal(harness.child.exitEmitted, true)
   await waitFor(() => socket.closed)
+
+  // 登录成功时把整个已验证的浏览器 Cookie jar 保留在专用 profile，供专用登录窗口继续使用。
+  const setCall = socket.sent.find((message) => message.method === 'Storage.setCookies')
+  assert.ok(setCall, '应把完整登录态持久化到专用 profile')
+  const names = setCall.params.cookies.map((cookie) => `${cookie.domain}:${cookie.name}`)
+  assert.ok(names.includes('.antdigital.com:keep'))
+  assert.ok(names.includes('.antdigital.com:token'))
+  // 持久化的是专用 profile 自己的 Cookie 罐（跨域 SSO 也需要）；真正发请求时仍只取控制台 Cookie。
+  assert.ok(!cookieHeaderFromJar(cookieList).includes('evil='))
+  const persistedToken = setCall.params.cookies.find((cookie) => cookie.name === 'token')
+  assert.ok(persistedToken.expires > Date.now() / 1000 + 29 * 86400, '会话 Cookie 应延成可跨重启的持久 Cookie')
 })
 
 test('一键登录：等待登录超时后标记失败并关闭浏览器', async (t) => {
