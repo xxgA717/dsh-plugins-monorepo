@@ -52,8 +52,8 @@
         "zh-cn": "余额查询"
       },
       "description": {
-        "en": "A persistent bottom status bar with independent switches for DeepSeek API balance, Aliyun student coupons and balances, and Antmass credits, plus official Ant Digital Token usage and the DeepSeek pricing window.",
-        "zh-cn": "在窗口底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分和 DeepSeek 计价时段；三类余额可在设置中独立开关，并展示蚂蚁数科开放平台官方 Token 用量。"
+        "en": "A persistent bottom status bar for DeepSeek API balance, Aliyun student coupons and balances, Antmass credits and official Ant Digital Token usage, plus the DeepSeek pricing window. Four independent switches control what is shown and refreshed. Last cached credits remain visible with a warning when refresh fails, and one-click re-login is available in the panel and Settings.",
+        "zh-cn": "在窗口底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分、蚂蚁数科官方 Token 用量和 DeepSeek 计价时段；四项可在设置中独立开关，底栏优先显示积分。积分刷新失败时保留上次缓存并提示，面板和设置均支持一键重新登录。"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlN0dWRlbnQgcGVya3MgYW5kIERlZXBTZWVrIGJhbGFuY2UiPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcng9IjE2IiBmaWxsPSIjMTIzMDVDIi8+CiAgPHBhdGggZD0iTTEzIDIwaDI3YTUgNSAwIDAgMSA1IDV2Mi41YTQuNSA0LjUgMCAwIDAgMCA5VjM5YTUgNSAwIDAgMS01IDVIMTNhNSA1IDAgMCAxLTUtNXYtMi41YTQuNSA0LjUgMCAwIDAgMC05VjI1YTUgNSAwIDAgMSA1LTV6IiBmaWxsPSIjRjNFM0MwIi8+CiAgPHBhdGggZD0iTTQwIDIyLjV2MTkiIHN0cm9rZT0iI0M5QTk2QSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1kYXNoYXJyYXk9IjIuNSAzLjUiLz4KICA8Y2lyY2xlIGN4PSIyMyIgY3k9IjMyIiByPSI5LjUiIGZpbGw9IiNFN0I0NEMiIHN0cm9rZT0iI0I5ODQyRiIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgPHBhdGggZD0iTTE5IDI3LjVsNCA1IDQtNU0yMyAzMi41VjM5TTE5LjUgMzQuNWg3IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNDMTIiIHN0cm9rZS13aWR0aD0iMi4xIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNDUgMjUuNWg0LjVNNDUgMzFoNC41TTQ1IDM2LjVoNC41IiBzdHJva2U9IiM4RkI2RTgiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+",
       "author": "xxgA717",
@@ -83,12 +83,12 @@
       },
       "versions": [
         {
-          "version": "0.6.1",
-          "publishTimestamp": 1797926970,
+          "version": "0.6.3",
+          "publishTimestamp": 1798017787,
           "source": {
             "type": "git",
             "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
-            "commit": "de504d42c6bacdc3b04b6e1a0094e12a3307be94",
+            "commit": "aee3c9ff15c7758ddc7155e6ed397d101eb234eb",
             "path": "packages/dsh-student-perks"
           },
           "engines": {}
@@ -127,11 +127,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1797926970,
+          "publishTimestamp": 1798017787,
           "source": {
             "type": "git",
             "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
-            "commit": "de504d42c6bacdc3b04b6e1a0094e12a3307be94",
+            "commit": "aee3c9ff15c7758ddc7155e6ed397d101eb234eb",
             "path": "packages/dsh-task-board"
           },
           "engines": {}
@@ -172,11 +172,11 @@
       "versions": [
         {
           "version": "1.4.3",
-          "publishTimestamp": 1797926970,
+          "publishTimestamp": 1798017787,
           "source": {
             "type": "git",
             "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
-            "commit": "de504d42c6bacdc3b04b6e1a0094e12a3307be94",
+            "commit": "aee3c9ff15c7758ddc7155e6ed397d101eb234eb",
             "path": "packages/dsh-task-mail-notifier"
           },
           "engines": {}
@@ -216,11 +216,11 @@
       "versions": [
         {
           "version": "1.1.0",
-          "publishTimestamp": 1797926970,
+          "publishTimestamp": 1798017787,
           "source": {
             "type": "git",
             "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
-            "commit": "de504d42c6bacdc3b04b6e1a0094e12a3307be94",
+            "commit": "aee3c9ff15c7758ddc7155e6ed397d101eb234eb",
             "path": "packages/dsh-weixin-rich"
           },
           "engines": {}
@@ -258,11 +258,11 @@
       "versions": [
         {
           "version": "1.0.1",
-          "publishTimestamp": 1797926970,
+          "publishTimestamp": 1798017787,
           "source": {
             "type": "git",
             "url": "https://github.com/xxgA717/dsh-plugins-monorepo.git",
-            "commit": "de504d42c6bacdc3b04b6e1a0094e12a3307be94",
+            "commit": "aee3c9ff15c7758ddc7155e6ed397d101eb234eb",
             "path": "packages/dsh-workspace-model-defaults"
           },
           "engines": {}
