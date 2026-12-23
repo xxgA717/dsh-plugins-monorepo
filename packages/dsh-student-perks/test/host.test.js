@@ -383,7 +383,7 @@ test('routes：读快照、刷新、写券、写 Key、四种拒绝', async () =
   const res9 = makeRes()
   await prefs.handler(makeReq('POST', JSON.stringify({ balances: { antmass: false } })), res9)
   assert.equal(res9.status, 200)
-  assert.deepEqual(res9.payload.prefs.balances, { deepseek: true, aliyun: true, antmass: false })
+  assert.deepEqual(res9.payload.prefs.balances, { deepseek: true, aliyun: true, antmass: false, antUsage: true })
   const res10 = makeRes()
   await prefs.handler(makeReq('POST', JSON.stringify({ balances: { deepseek: 'off' } })), res10)
   assert.equal(res10.status, 400)
@@ -392,7 +392,7 @@ test('routes：读快照、刷新、写券、写 Key、四种拒绝', async () =
   const saved = JSON.parse(readFileSync(stateFile, 'utf8'))
   assert.equal(saved.deepseek.apiKey, 'sk-routes-000009')
   assert.equal(saved.aliyun.claimed, true)
-  assert.deepEqual(saved.prefs.balances, { deepseek: true, aliyun: true, antmass: false })
+  assert.deepEqual(saved.prefs.balances, { deepseek: true, aliyun: true, antmass: false, antUsage: true })
   host.stop()
 })
 
@@ -416,7 +416,7 @@ test('主数字选哪个钱包：记住选择、落盘、坏值报错', async ()
   assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).prefs.aliyunMetric, 'available')
 
   // 旧文件没有 prefs 也能读
-  const allOn = { deepseek: true, aliyun: true, antmass: true }
+  const allOn = { deepseek: true, aliyun: true, antmass: true, antUsage: true }
   assert.deepEqual(perks.mergeState({ version: 2, aliyun: {} }).prefs, { aliyunMetric: 'coupon', balances: allOn })
   assert.deepEqual(perks.sanitizePrefs({ aliyunMetric: 'nope' }), { aliyunMetric: 'coupon', balances: allOn })
   host.stop()
@@ -517,21 +517,22 @@ test('账号接口 401 时提示登录过期', async () => {
 test('余额显示偏好：默认全开、部分更新、落盘并可重新读取', async () => {
   const stateFile = join(home, 'prefs', 'state.json')
   const host = perks.createHost(perks.normalizeConfig({ stateFile, autoRefresh: false }), { fetchImpl: fakeFetch(okBalance) })
-  const allOn = { deepseek: true, aliyun: true, antmass: true }
+  const allOn = { deepseek: true, aliyun: true, antmass: true, antUsage: true }
   assert.deepEqual(host.snapshot().prefs.balances, allOn)
 
   await host.setAliyun({ metric: 'cash' })
   const saved = await host.setPrefs({ balances: { aliyun: false } })
-  assert.deepEqual(saved.prefs, { aliyunMetric: 'cash', balances: { deepseek: true, aliyun: false, antmass: true } })
+  assert.deepEqual(saved.prefs, { aliyunMetric: 'cash', balances: { deepseek: true, aliyun: false, antmass: true, antUsage: true } })
   assert.deepEqual(JSON.parse(readFileSync(stateFile, 'utf8')).prefs, saved.prefs)
 
   // 非布尔值整次拒绝，不会把原来的开关改掉。
   await assert.rejects(() => host.setPrefs({ balances: { deepseek: 'false' } }), /布尔值/)
+  await assert.rejects(() => host.setPrefs({ balances: { antUsage: 'off' } }), /布尔值/)
   await assert.rejects(() => host.setPrefs({ balances: [] }), /需要对象/)
   assert.deepEqual(host.snapshot().prefs, saved.prefs)
 
-  assert.deepEqual(perks.sanitizePrefs({ balances: { deepseek: false, aliyun: 'off', antmass: 0 } }).balances,
-    { deepseek: false, aliyun: true, antmass: true })
+  assert.deepEqual(perks.sanitizePrefs({ balances: { deepseek: false, aliyun: 'off', antmass: 0, antUsage: null } }).balances,
+    { deepseek: false, aliyun: true, antmass: true, antUsage: true })
   assert.deepEqual(perks.sanitizePrefs({ aliyunMetric: 'cash', balances: null }).balances, allOn)
 
   const reloaded = perks.createHost(perks.normalizeConfig({ stateFile, autoRefresh: false }), { fetchImpl: fakeFetch(okBalance) })
@@ -549,12 +550,20 @@ test('宿主侧按开关跳过查询：即使强制刷新，关闭的来源也�
     aliyunAccessKeyId: 'synthetic-aliyun-id',
     aliyunAccessKeySecret: 'synthetic-aliyun-secret',
     antCookie: 'sid=synthetic-cookie',
+    antAccessKeyId: 'synthetic-ant-ak',
+    antAccessKeySecret: 'synthetic-ant-secret',
   })
-  const fetchImpl = fakeFetch(okBalance)
+  const fetchImpl = fakeFetch((url) => {
+    if (String(url).includes('/onexapi/common/spi/userInfo')) {
+      return { ok: true, status: 200, async text() { return JSON.stringify({ data: { tenantId: 'synthetic-tenant' } }) } }
+    }
+    return okBalance()
+  })
   const host = perks.createHost(cfg, { fetchImpl })
   const hostsSince = (start) => [...new Set(fetchImpl.calls.slice(start).map((call) => new URL(call.url).hostname))]
+  const pathsSince = (start) => fetchImpl.calls.slice(start).map((call) => new URL(call.url).pathname)
 
-  await host.setPrefs({ balances: { deepseek: false, aliyun: false, antmass: false } })
+  await host.setPrefs({ balances: { deepseek: false, aliyun: false, antmass: false, antUsage: false } })
   const silent = await host.refresh({ force: true })
   assert.equal(fetchImpl.calls.length, 0)
   assert.equal(silent.deepseek.error, null) // 主动关闭不等于缺 Key 报错
@@ -577,11 +586,24 @@ test('宿主侧按开关跳过查询：即使强制刷新，关闭的来源也�
   await host.refresh({ force: true })
   assert.ok(fetchImpl.calls.length > start)
   assert.deepEqual(hostsSince(start), ['maas.antdigital.com'])
+  assert.ok(pathsSince(start).some((path) => path.includes('/credit/plan/overview')))
+  assert.ok(pathsSince(start).every((path) => !path.includes('/user-tokens/dropdown-options')))
 
-  // 普通刷新也遵守同一套开关。
-  await host.setPrefs({ balances: { antmass: false } })
+  // 蚂蚁积分和官方 Token 用量是两个独立开关：只开官方用量时不查控制台积分。
+  await host.setPrefs({ balances: { antmass: false, antUsage: true } })
+  start = fetchImpl.calls.length
+  await host.refresh({ force: true })
+  assert.ok(fetchImpl.calls.length > start)
+  assert.deepEqual(hostsSince(start), ['maas.antdigital.com'])
+  assert.ok(pathsSince(start).every((path) => !path.includes('/credit/plan/')))
+  assert.ok(pathsSince(start).some((path) => path.includes('/api/v1/user-tokens/dropdown-options')))
+
+  // 两个蚂蚁开关都关闭后，普通刷新和强制刷新都不再访问任何来源。
+  await host.setPrefs({ balances: { antUsage: false } })
   start = fetchImpl.calls.length
   await host.refresh()
+  assert.equal(fetchImpl.calls.length, start)
+  await host.refresh({ force: true })
   assert.equal(fetchImpl.calls.length, start)
   host.stop()
 })

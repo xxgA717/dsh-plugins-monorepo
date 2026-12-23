@@ -251,6 +251,7 @@ function statefulReact() {
       const key = cursor++
       const prev = store.get(key)
       if (prev !== undefined && sameDeps(prev.deps, deps)) return
+      if (typeof prev?.cleanup === 'function') prev.cleanup()
       // 真 React 是渲染后再跑 effect；这里排到渲染结束再跑，ref 才有 current。
       store.set(key, { deps, cleanup: undefined })
       pending.push(() => { store.get(key).cleanup = fn() })
@@ -464,7 +465,7 @@ test('宿主 refreshMs 配得很大时，客户端按自己的时限补刷', asy
   assert.ok(calls.some((call) => call.url.endsWith('/refresh.json')), `old snapshot should still auto refresh, got ${JSON.stringify(calls)}`)
 })
 
-test('积分失效但官方用量可用：只显示官方用量，不显示过期积分、Cookie 或登录入口，也不自动撞刷新', async (t) => {
+test('积分授权失效时仍显示上次缓存并优先占底栏，面板提供一键重新登录且不展示 Cookie', async (t) => {
   const now = Date.now()
   const snapshot = {
     ok: true,
@@ -522,18 +523,31 @@ test('积分失效但官方用量可用：只显示官方用量，不显示过�
 
   const current = react.__render(registered.component, {})
   const chip = byRole(current(), 'chip')[1]
-  assert.match(texts(chip), /Tokens 1\.2M|用量 1\.2M/)
-  assert.doesNotMatch(texts(chip), /积分 750|Credits 750|过期|expired/i)
-  assert.equal(chip.props['data-tone'], undefined)
+  assert.match(texts(chip), /积分 750|Credits 750/)
+  assert.doesNotMatch(texts(chip), /1\.2M|用量|Tokens/i)
+  assert.equal(chip.props['data-tone'], 'warn')
+  assert.match(byRole(current(), 'trigger')[0].props.title, /积分 750.*缓存/)
   byRole(current(), 'trigger')[0].props.onClick({ stopPropagation() {}, preventDefault() {} })
   const panel = current()
   const panelText = texts(panel)
   assert.match(panelText, /蚂蚁数科/)
   assert.match(panelText, /1\.2M/)
   assert.equal(nodes(panel).filter((node) => node.props?.['data-card'] === 'antusage').length, 1)
-  assert.equal(nodes(panel).filter((node) => node.props?.['data-card'] === 'antmass').length, 0)
+  const creditsCard = nodes(panel).filter((node) => node.props?.['data-card'] === 'antmass')
+  assert.equal(creditsCard.length, 1)
+  assert.equal(creditsCard[0].props['data-stale'], 'true')
   assert.equal(nodes(panel).filter((node) => node.props?.['data-kind'] === 'ant').length, 1)
-  assert.doesNotMatch(panelText, /Cookie|cookie|登录|login|750|限量包/i)
+  assert.match(panelText, /750/)
+  assert.match(panelText, /限量包/)
+  assert.match(panelText, /积分暂未更新.*上次缓存|Credits could not refresh.*cached/i)
+  const loginPrompt = byRole(panel, 'login')[0]
+  assert.ok(loginPrompt)
+  assert.equal(loginPrompt.props['data-login-state'], 'idle')
+  assert.match(texts(loginPrompt), /蚂蚁 mass 登录已失效/)
+  const loginButton = nodes(loginPrompt).find((node) => node.props?.['data-login-action'] === 'start')
+  assert.equal(texts(loginButton), '重新登录')
+  assert.equal(loginButton.props.disabled, false)
+  assert.doesNotMatch(panelText, /Cookie|cookie|密码|password/i)
   assert.equal(byRole(panel, 'error').length, 0)
   await new Promise((resolve) => { setTimeout(resolve, 50) })
   assert.equal(calls.some((call) => call.url.endsWith('/refresh.json')), false)
@@ -753,9 +767,9 @@ test('只配了官方 AK/SK 时，客户端也会自动补刷用量缓存', asyn
   assert.ok(calls.some((call) => call.url.endsWith('/refresh.json') && call.method === 'POST'))
 })
 
-test('设置页：三个余额开关独立保存，数量与开关状态同步更新', async (t) => {
+test('设置页：三路余额与蚂蚁官方用量四个开关独立保存，数量与开关状态同步更新', async (t) => {
   const cleanups = []
-  const balances = { deepseek: true, aliyun: true, antmass: true }
+  const balances = { deepseek: true, aliyun: true, antmass: true, antUsage: true }
   const writes = []
   let current = {
     ok: true,
@@ -802,16 +816,16 @@ test('设置页：三个余额开关独立保存，数量与开关状态同步�
   const currentTree = react.__render(settings.component, {})
   let tree = currentTree()
   let text = texts(tree)
-  assert.match(text, /3 of 3 shown|已开启 3 \/ 3/)
+  assert.match(text, /4 of 4 shown|已开启 4 \/ 4/)
   assert.match(text, /DeepSeek|阿里云|Aliyun/i)
   assert.match(text, /蚂蚁|Ant mass/i)
   assert.match(text, /OpenAPI|Token/i)
   const switches = () => nodes(currentTree()).filter((node) => node.props?.role === 'switch')
   assert.deepEqual(switches().map((node) => [node.props['data-setting'], node.props['aria-checked']]), [
-    ['deepseek', true], ['aliyun', true], ['antmass', true],
+    ['deepseek', true], ['aliyun', true], ['antmass', true], ['antUsage', true],
   ])
 
-  for (const [id, index] of [['deepseek', 0], ['aliyun', 1], ['antmass', 2]]) {
+  for (const [id, index] of [['deepseek', 0], ['aliyun', 1], ['antmass', 2], ['antUsage', 3]]) {
     switches()[index].props.onClick()
     await new Promise((resolve) => { setTimeout(resolve, 15) })
     assert.deepEqual(writes.at(-1), { balances: { [id]: false } }) // 每次只改被点的那一路
@@ -820,33 +834,37 @@ test('设置页：三个余额开关独立保存，数量与开关状态同步�
   }
   tree = currentTree()
   text = texts(tree)
-  assert.match(text, /0 of 3 shown|已开启 0 \/ 3/)
-  assert.equal(writes.length, 3)
-  assert.deepEqual(balances, { deepseek: false, aliyun: false, antmass: false })
+  assert.match(text, /0 of 4 shown|已开启 0 \/ 4/)
+  assert.equal(writes.length, 4)
+  assert.deepEqual(balances, { deepseek: false, aliyun: false, antmass: false, antUsage: false })
   assert.equal(nodes(tree).filter((node) => node.props?.['role'] === 'status').length, 0)
 
   // 再打开阿里云，不应顺带改回其他两路。
   switches()[1].props.onClick()
   await new Promise((resolve) => { setTimeout(resolve, 15) })
   assert.deepEqual(writes.at(-1), { balances: { aliyun: true } })
-  assert.match(texts(currentTree()), /1 of 3 shown|已开启 1 \/ 3/)
-  assert.deepEqual(switches().map((node) => node.props['aria-checked']), [false, true, false])
+  assert.match(texts(currentTree()), /1 of 4 shown|已开启 1 \/ 4/)
+  assert.deepEqual(switches().map((node) => node.props['aria-checked']), [false, true, false, false])
 })
 
-test('关闭的余额不触发自动补刷；官方 Token 用量不受三路余额开关影响', () => {
+test('关闭的余额或官方 Token 用量不触发自动补刷，两个蚂蚁开关互不牵连', () => {
   const now = 2_000_000_000_000
   const stale = { configured: true, refreshedAt: 0, stale: false }
-  const hidden = { prefs: { balances: { deepseek: false, aliyun: false, antmass: false } }, deepseek: stale, aliyun: stale, antmass: stale }
-  assert.deepEqual(mod.balanceVisibility(undefined), { deepseek: true, aliyun: true, antmass: true })
-  assert.deepEqual(mod.balanceVisibility(hidden), { deepseek: false, aliyun: false, antmass: false })
+  const hidden = { prefs: { balances: { deepseek: false, aliyun: false, antmass: false, antUsage: false } }, deepseek: stale, aliyun: stale, antmass: stale, antUsage: stale }
+  assert.deepEqual(mod.balanceVisibility(undefined), { deepseek: true, aliyun: true, antmass: true, antUsage: true })
+  assert.deepEqual(mod.balanceVisibility(hidden), { deepseek: false, aliyun: false, antmass: false, antUsage: false })
   assert.equal(mod.autoRefreshNeeded(hidden, now), false)
-  for (const id of ['deepseek', 'aliyun', 'antmass']) {
+  for (const id of ['deepseek', 'aliyun', 'antmass', 'antUsage']) {
     const only = { ...hidden, prefs: { balances: { ...hidden.prefs.balances, [id]: true } } }
     assert.equal(mod.autoRefreshNeeded(only, now), true)
   }
-  // 用量的配置情况与展示开关无关，即使三路全关也要继续更新。
-  assert.equal(mod.autoRefreshNeeded({ ...hidden, antUsage: stale }, now), true)
-  assert.equal(mod.autoRefreshNeeded({ ...hidden, antUsage: { ...stale, refreshedAt: now } }, now), false)
+  // 只开蚂蚁积分时，官方用量再旧也不补刷；反过来只开官方用量也不触发积分查询。
+  const creditsOnly = { ...hidden, prefs: { balances: { ...hidden.prefs.balances, antmass: true } } }
+  assert.equal(mod.autoRefreshNeeded(creditsOnly, now), true)
+  assert.equal(mod.autoRefreshNeeded({ ...creditsOnly, antmass: { ...stale, refreshedAt: now } }, now), false)
+  const usageOnly = { ...hidden, prefs: { balances: { ...hidden.prefs.balances, antUsage: true } } }
+  assert.equal(mod.autoRefreshNeeded(usageOnly, now), true)
+  assert.equal(mod.autoRefreshNeeded({ ...usageOnly, antUsage: { ...stale, refreshedAt: now } }, now), false)
   assert.equal(mod.autoRefreshNeeded({ ...hidden, deepseek: { configured: false, stale: true }, antUsage: { configured: false, stale: true } }, now), false)
 })
 
@@ -903,4 +921,204 @@ test('三路余额关闭后，状态栏与福利面板只保留开放平台 Toke
   } finally {
     react.__cleanup()
   }
+})
+
+async function mountDock(t, snapshot) {
+  globalThis.fetch = async () => ({ ok: true, status: 200, async json() { return snapshot }, async text() { return JSON.stringify(snapshot) } })
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+  const react = statefulReact()
+  const cleanups = []
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
+    get() { return undefined },
+    slots: { inject(_name, callback) { callback() }, register(definition, component) { if (definition.name === 'shell.bottom') registered = { definition, component }; return () => {} } },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 25) })
+  const current = react.__render(registered.component, {})
+  t.after(() => { react.__cleanup(); for (const cleanup of cleanups.reverse()) cleanup?.() })
+  return {
+    before: current(),
+    open() {
+      const trigger = byRole(current(), 'trigger')[0]
+      trigger.props.onClick({ stopPropagation() {}, preventDefault() {} })
+      return current()
+    },
+  }
+}
+
+test('蚂蚁积分与官方 Token 用量分别受开关控制：只开积分或两个都关', async (t) => {
+  const now = Date.now()
+  const antmass = { configured: true, cookieHint: '已保存 2 项', cookieSource: 'state', plan: '限量包', credits: { total: 1000, consumed: 250, remaining: 750, usedPercent: 25 }, refreshedAt: now, error: null, stale: false }
+  const antUsage = { configured: true, keyHint: 'synthetic…9000', keySource: 'state', tokens: [{ name: 'dsh' }], totals: { totalCalls: 12, totalTokens: 345678, inputTokens: 100000, outputTokens: 45678, cacheTokens: 200000 }, keys: [{ name: 'dsh', totalCalls: 12, totalTokens: 345678, inputTokens: 100000, outputTokens: 45678, cacheTokens: 200000 }], periodStart: now - 86_400_000, periodEnd: now, refreshedAt: now, error: null, stale: false }
+  const snapshot = {
+    ok: true, prefs: { balances: { deepseek: false, aliyun: false, antmass: true, antUsage: false } },
+    deepseek: null, aliyun: null, antmass, antUsage, refreshMs: 300_000, now,
+  }
+  const creditsOnly = await mountDock(t, snapshot)
+  const creditChips = nodes(creditsOnly.before).filter((node) => node.props?.['data-student-perks'] === 'chip' && node.props?.['data-period'] === undefined)
+  assert.equal(creditChips.length, 1)
+  assert.match(texts(creditChips[0]), /积分 750/)
+  const creditsPanel = creditsOnly.open()
+  assert.deepEqual(nodes(creditsPanel).filter((node) => node.props?.['data-card'] !== undefined).map((node) => node.props['data-card']), ['antmass'])
+  assert.equal(nodes(creditsPanel).filter((node) => node.props?.['data-usage-action'] === 'refresh').length, 1)
+  assert.doesNotMatch(texts(creditsPanel), /345\.7K|345,678|输入 100,000|OpenAPI/)
+
+  const bothHidden = await mountDock(t, { ...snapshot, prefs: { balances: { ...snapshot.prefs.balances, antmass: false } } })
+  assert.equal(nodes(bothHidden.before).filter((node) => node.props?.['data-student-perks'] === 'chip' && node.props?.['data-period'] === undefined).length, 0)
+  const hiddenPanel = bothHidden.open()
+  assert.deepEqual(nodes(hiddenPanel).filter((node) => node.props?.['data-card'] !== undefined).map((node) => node.props['data-card']), [])
+  assert.deepEqual(nodes(hiddenPanel).filter((node) => node.props?.['data-student-perks'] === 'section').map((node) => node.props['data-kind']), [])
+  assert.doesNotMatch(texts(hiddenPanel), /750|345\.7K|345,678|OpenAPI|限量包/)
+})
+
+test('一键重新登录：请求失败可重试，等待时可取消，成功后自动换上新积分并收起提示', async (t) => {
+  const now = Date.now()
+  const credits = (remaining) => ({
+    configured: true, cookieHint: '已保存 2 项', cookieSource: 'state', plan: '限量包',
+    credits: { total: 1000, consumed: 1000 - remaining, remaining, usedPercent: 25, expiresAt: '2027-01-15T00:00:00.000Z' },
+    balance: null, refreshedAt: now - 120_000,
+  })
+  const expired = {
+    ...credits(750), error: '蚂蚁 mass 控制台登录已失效，请重新登录或更换 Cookie',
+    errorCode: 'cookie-invalid', sessionExpired: true, stale: true,
+    login: { active: false, state: 'idle' },
+  }
+  const base = {
+    ok: true,
+    prefs: { aliyunMetric: 'coupon', balances: { deepseek: true, aliyun: true, antmass: true, antUsage: true } },
+    aliyun: { configured: false, refreshedAt: null, stale: false, amount: 300, hasApi: false },
+    antUsage: { configured: false, refreshedAt: null, error: null, stale: false },
+    deepseek: { configured: false, currency: 'CNY', total: '', refreshedAt: null, error: null, stale: false },
+    refreshMs: 300_000,
+    storagePath: 'C:/Users/x/.dsh/student-perks/state.json',
+    now,
+  }
+  let snapshot = { ...base, antmass: expired }
+  const calls = []
+  let failNextStart = false
+  globalThis.fetch = async (url, init) => {
+    const href = String(url)
+    const method = String(init?.method ?? 'GET')
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+    calls.push({ url: href, method, body })
+    if (href.endsWith('/antmass-login.json')) {
+      if (body?.action === 'start' && failNextStart) {
+        failNextStart = false
+        throw new Error('synthetic sign-in endpoint unavailable')
+      }
+      if (body?.action === 'start') {
+        snapshot = { ...snapshot, antmass: { ...expired, login: { active: true, state: 'waiting', startedAt: now } } }
+      } else if (body?.action === 'cancel') {
+        snapshot = { ...snapshot, antmass: { ...expired, login: { active: false, state: 'cancelled', code: 'cancelled', message: '已取消登录', finishedAt: now } } }
+      }
+    }
+    return { ok: true, status: 200, async json() { return snapshot }, async text() { return JSON.stringify(snapshot) } }
+  }
+  globalThis.window.addEventListener = () => {}
+  globalThis.window.removeEventListener = () => {}
+  globalThis.window.innerWidth = 1280
+  globalThis.window.innerHeight = 900
+
+  const realSetInterval = globalThis.setInterval
+  const realClearInterval = globalThis.clearInterval
+  const intervals = []
+  globalThis.setInterval = (fn, ms) => {
+    const handle = { fakeInterval: true, fn, ms, active: true }
+    intervals.push(handle)
+    return handle
+  }
+  globalThis.clearInterval = (handle) => {
+    if (handle?.fakeInterval === true) handle.active = false
+    else realClearInterval(handle)
+  }
+  const react = statefulReact()
+  const cleanups = []
+  t.after(() => {
+    react.__cleanup()
+    for (const cleanup of cleanups.reverse()) cleanup?.()
+    globalThis.setInterval = realSetInterval
+    globalThis.clearInterval = realClearInterval
+  })
+  const own = loads[0].factory((name) => {
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal: (node) => node }
+    throw new Error(`unexpected require: ${String(name)}`)
+  })
+  let registered = null
+  own.apply({
+    effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
+    get() { return undefined },
+    slots: { inject(_name, callback) { callback() }, register(definition, component) { if (definition.name === 'shell.bottom') registered = { definition, component }; return () => {} } },
+  })
+  await new Promise((resolve) => { setTimeout(resolve, 25) })
+  const current = react.__render(registered.component, {})
+  byRole(current(), 'trigger')[0].props.onClick({ stopPropagation() {}, preventDefault() {} })
+  const prompt = () => byRole(current(), 'login')[0]
+  const loginButton = (action) => nodes(prompt()).find((node) => node.props?.['data-login-action'] === action)
+  const loginPosts = () => calls.filter((call) => call.url.endsWith('/antmass-login.json')).map((call) => call.body?.action)
+
+  assert.equal(prompt().props['data-login-state'], 'idle')
+  assert.match(texts(prompt()), /蚂蚁 mass 登录已失效/)
+  assert.equal(texts(loginButton('start')), '重新登录')
+
+  // 浏览器入口暂时启动失败：保留缓存和重试按钮，只在登录提示里说明原因。
+  failNextStart = true
+  loginButton('start').props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  assert.equal(prompt().props['data-login-state'], 'idle')
+  const alert = nodes(prompt()).find((node) => node.props?.role === 'alert')
+  assert.ok(alert)
+  assert.match(texts(alert), /synthetic sign-in endpoint unavailable/)
+  assert.equal(loginButton('start').props.disabled, false)
+  assert.equal(nodes(current()).filter((node) => node.props?.['data-card'] === 'antmass').length, 1)
+
+  loginButton('start').props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  assert.equal(prompt().props['data-login-state'], 'waiting')
+  assert.match(texts(prompt()), /等待登录蚂蚁 mass/)
+  assert.equal(texts(loginButton('cancel')), '取消登录')
+  assert.equal(loginButton('cancel').props.disabled, false)
+  const waitingPoll = intervals.find((handle) => handle.active && handle.ms === 2_000)
+  assert.ok(waitingPoll, '登录期间应启用两秒轮询')
+  waitingPoll.fn()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  assert.ok(calls.some((call) => call.url.endsWith('/state.json') && call.method === 'GET'))
+
+  loginButton('cancel').props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  assert.equal(prompt().props['data-login-state'], 'cancelled')
+  assert.match(texts(prompt()), /登录未完成.*已取消登录/)
+  assert.equal(texts(loginButton('start')), '重新登录')
+  assert.equal(waitingPoll.active, false, '取消后停止加速轮询')
+
+  loginButton('start').props.onClick()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  const secondPoll = intervals.find((handle) => handle.active && handle.ms === 2_000)
+  assert.ok(secondPoll)
+  snapshot = {
+    ...snapshot,
+    antmass: {
+      ...credits(888), error: null, errorCode: null, sessionExpired: false, stale: false, refreshedAt: now,
+      login: { active: false, state: 'success', finishedAt: now },
+    },
+  }
+  secondPoll.fn()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
+  assert.equal(prompt(), undefined, '登录成功并刷新后不再显示重新登录提示')
+  assert.match(texts(byRole(current(), 'chip')[1]), /积分 888/)
+  const freshCard = nodes(current()).find((node) => node.props?.['data-card'] === 'antmass')
+  assert.ok(freshCard)
+  assert.equal(freshCard.props['data-stale'], undefined)
+  assert.match(texts(freshCard), /888/)
+  assert.deepEqual(loginPosts(), ['start', 'start', 'cancel', 'start'])
+  assert.equal(secondPoll.active, false)
 })

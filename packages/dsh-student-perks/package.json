@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-student-perks",
-  "version": "0.6.1",
+  "version": "0.6.3",
   "type": "module",
-  "description": "Bottom status bar and Settings switches for Aliyun, DeepSeek and Antmass balances, plus the Ant Digital official OpenAPI usage and DeepSeek pricing window.",
+  "description": "Bottom status bar for Aliyun, DeepSeek and Antmass balances, cached Ant credits with one-click re-login and official OpenAPI usage, independent Settings switches and the DeepSeek pricing window.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -63,7 +63,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-layout"
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
   },

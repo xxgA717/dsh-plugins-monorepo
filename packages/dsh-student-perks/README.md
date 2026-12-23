@@ -1,20 +1,24 @@
 # dsh-student-perks
 
-窗口**最底部状态栏**常驻的四枚小胶囊（`shell.bottom` 槽，root 作用域，布局单独让出一行）：
+窗口**最底部状态栏**的小胶囊（`shell.bottom` 槽，root 作用域，布局单独让出一行）。计价时段常驻，其余胶囊按配置和显示开关出现，最多四枚：
 
 - 🎓 **阿里云券 / 账户余额**：配了 AccessKey 就自动查——显示学生券面额、剩余天数，点开还有账户可用余额、现金余额与全部代金券；没配就退回手动记账。
   - 面板大数字**可切换口径**（卡片顶部 `券 / 账户 / 现金 / 信控` 四段选择器）：券看的是代金券余额（独立记账，和账户余额不是一回事，所以账户显示 `¥0.00`、券还有一百多是正常的）；账户 / 现金 / 信控看的是 `QueryAccountBalance` 那三个字段。选过的口径记在本机 `localStorage`，宿主重启后还会写进 `state.json` 的 `prefs.aliyunMetric`（跨设备一起记）。
 - 💳 **DeepSeek API 余额**：CNY 总额，点开面板还有赠金、充值余额与更新时间。
-- 🐜 **蚂蚁数科用量与积分**：面板里是一个合并区块，配置方式和阿里云类似，只填服务账号 AK/SK。官方模型 Token 用量始终在这里；已有授权仍有效时，同一区块还显示 mass 剩余积分、总额、已用比例、方案、最早到期与按量余额。胶囊优先显示有效积分，其次显示官方 Token 总量；不显示 Cookie、登录或重新登录入口。积分会话失效后隐藏过期积分和旧错误，官方用量继续正常查询。
+- 🐜 **蚂蚁数科用量与积分**：面板里是一个合并区块，配置方式和阿里云类似，只填服务账号 AK/SK。官方模型 Token 用量与 mass 积分同时显示；有成功缓存的积分即使暂时无法刷新也会保留，并明确标注「积分暂未更新 · 显示上次缓存」。左下角只要积分开关开启且有缓存，就优先显示积分；其次才是官方 Token 总量。mass 登录失效时，面板和设置页会显示「重新登录」；不用手动填写或粘贴 Cookie，官方用量仍独立查询。
 - 🌙/☀️ **DeepSeek 计价时段**：谷期（绿）或峰期（红），后面是当前时段还剩多久（`剩 13h04m`）。纯本地按北京时间算，不打接口：官方价目表规定**周一至周五 9:00–12:00、14:00–18:00 是高峰价**，其余时段（含周末）是空闲价，价格只有高峰的一半。法定节假日官方也按空闲价，但插件不认识节假日表，那几天会误显示成峰期。
 
-面板里的蚂蚁数科区块用服务账号的长期 AK/SK 调用官方 OpenAPI，显示模型调用的 Token（总／输入／输出／缓存）和调用次数，支持按多个 API Key 分开看；它与仍有效的积分共用一个区块，不新增底部胶囊。官方用量**不是积分余额**，详见下面「长期 AK/SK 能查到什么」。
+面板里的蚂蚁数科区块用服务账号的长期 AK/SK 调用官方 OpenAPI，显示模型调用的 Token（总／输入／输出／缓存）和调用次数，支持按多个 API Key 分开看；它与 mass 积分共用一个区块，不新增底部胶囊。官方用量**不是积分余额**，详见下面「长期 AK/SK 能查到什么」。
 
 ### 余额显示开关
 
-打开 DSH **设置 → 余额查询**（英文界面为 **Settings → Balance lookup**），可分别开启或关闭 **DeepSeek 余额、阿里云余额、蚂蚁 mass 积分**。偏好保存在本机状态文件的 `prefs.balances`，刷新或重启后保持；三路默认全部开启。关闭后对应数字会从底部状态栏和余额查询面板同时隐藏，宿主也暂停查询该来源；重新开启后立即恢复，若缓存已旧会补查一次。计价时段、余额查询面板入口和蚂蚁数科官方 OpenAPI Token 用量不受这三路开关影响。
+打开 DSH **设置 → 余额查询**（英文界面为 **Settings → Balance lookup**），可分别开启或关闭 **DeepSeek 余额、阿里云余额、蚂蚁 mass 积分、蚂蚁官方 Token 用量**。偏好保存在本机状态文件的 `prefs.balances`，刷新或重启后保持；四项默认全部开启。关闭后对应数字或卡片会从底部状态栏和余额查询面板同时隐藏，宿主与客户端都暂停查询该来源；重新开启后立即恢复，缓存已旧时由下一次自动补刷更新。蚂蚁积分和官方用量是两个独立开关：只关积分，底栏改显示官方 Token 总量，面板仍保留用量卡；两个都关，蚂蚁胶囊和整个蚂蚁区块才一起隐藏。计价时段与余额查询面板入口始终保留。
 
 > 为什么不挂在会话里、也不浮在右下角：`conversation.session.header.actions` 属于 session 作用域，新建对话、空会话时没有那个 header，胶囊会整组消失；`sidebar.footer.action` 被别的插件占了，且 Windows 标题栏模式下侧边栏折叠会隐藏。`shell.overlay` 是浮层（`position:absolute` 盖在内容上），在窗口右下角正好压在输入框的发送按钮上。`shell.bottom` 是 `.frame` 网格里 `minmax(0,1fr) auto` 的第二行、`grid-column:1/-1`，属于真正的布局行：状态栏占自己的高度，聊天区自动让位，永远不会遮挡任何控件。
+
+### 蚂蚁 mass 重新登录
+
+mass 积分授权过期时，底栏仍优先显示上次成功查询的积分并标注缓存。打开余额查询面板或 **设置 → 余额查询**，点击积分旁的 **重新登录**，插件会打开一个专用的浏览器窗口；请只在该窗口完成蚂蚁 mass 的登录。插件不读取或显示你的密码、验证码，也不要求手工粘贴 Cookie。等待期间可以点 **取消登录**；登录成功后插件自动保存新的会话、立即刷新积分，并收起重新登录提示。浏览器没启动、窗口提前关闭或登录超时都会在提示里说明原因，可以再次点击重试。关闭积分显示时，面板不再展示积分登录提示，重新开启即可看到入口；专用浏览器窗口的登录状态仍由插件保留。
 
 ## 安装
 
@@ -52,13 +56,13 @@ https://ixxgal.github.io/dsh-plugins/index.json
   - `GET .../credit/plan/packages` → 只统计还有剩余积分的包，取最早到期时间；没有明细时退回 `activePackages` 的 `expireDays` / `nearestExpireDays`。
   - `GET .../balance` → 按量余额；`currencyValue` 为 `156` 或空按 CNY 显示，`840` 按 USD 显示。
    - 到期时间与按量余额是附加信息，这两个接口失败不影响主积分显示。它们仍是控制台会话接口，不能用下面的官方用量 AK/SK 替代；Cookie 只发给 `https://maas.antdigital.com`。
-   - 当前面板不再绘制 Cookie 输入框、一键登录或重新登录按钮；已保存的有效积分授权继续在后台查询并与官方用量合并显示。宿主保留原有的登录路由供旧配置或程序调用，它们不属于正常面板操作。
+    - 面板和设置页不再绘制 Cookie 输入框；积分未配置或授权失效时提供 **重新登录** 按钮，通过插件启动的专用浏览器窗口完成授权。已保存的有效积分授权继续在后台查询并与官方用量合并显示。授权失效时保留同账号上次成功的积分缓存并标注暂未更新，不会把它从面板或底栏撤掉。登录成功只保存新会话并刷新积分，不在界面回显 Cookie。
 - **蚂蚁数科官方 OpenAPI（模型用量）**（自动，需要服务账号 AK/SK）：
   - 网关 `https://openapi.antdigital.com/gateway.do`，方法 `antdigital.dtmaas.apikey.usage.query`（产品实例 ID `dtmaas-prod`），对应官方 Java SDK `com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0`。插件直接用 Node 内置 `crypto` 实现同一套请求、HMAC-SHA1 签名和分页，不需要安装 Java/Maven。
   - 签的是网关 API 请求，**AK/SK 只发送到 `openapi.antdigital.com`**；不把服务账号密钥发给控制台。AK/SK 是「管理控制台 → 账号管理 → 服务账号」的 OpenAPI 凭证，不是模型调用用的 `MASS_API_KEY`，也不是另一个叫 KMS 的密钥。
   - 每个 API Key 的 `token-…` ID 可以手动填，也可以由插件通过已有控制台会话只读获取 API Key 下拉列表。获取列表用的是控制台 Cookie；调用官方用量接口只用 AK/SK。已有保存的 ID 时，即使 Cookie 后来过期也照样查询官方用量。
   - 时间范围遵守官方限制：截至现在的最近 3 个月内、单次最多 90 天、按完整 5 分钟边界汇总，请求参数用 UTC。插件先取当前已结束的上一个完整 5 分钟窗口，再逐页汇总每个 API Key 下各模型的 `callCount`、`totalTokens`、输入／输出／缓存 Token，并自动翻页。官方汇总有延迟，刚调用完的用量可能要过一会才出现。
-   - **官方用量接口不返回 Credits 余额、最早到期时间或按量付费余额**。仍有效的「积分」来自后台保存的控制台会话；官方用量只展示 Token 和调用次数，不能按固定倍率拿它倒推积分余量。两种查询各自缓存，用量请求失败不会清空有效积分；清除或更换 AK/SK 会丢弃旧账号的用量缓存，旧请求结果不会再写回来。
+   - **官方用量接口不返回 Credits 余额、最早到期时间或按量付费余额**。积分来自后台保存的控制台会话，无法刷新时仍展示最近一次成功缓存；官方用量只展示 Token 和调用次数，不能按固定倍率拿它倒推积分余量。两种查询各自缓存，用量请求失败不会清空积分缓存；清除或更换 AK/SK 会丢弃旧账号的用量缓存，旧请求结果不会再写回来。
 
 ### 长期 AK/SK 能查到什么（以及为什么积分仍要 Cookie）
 
@@ -70,7 +74,7 @@ https://ixxgal.github.io/dsh-plugins/index.json
 
 2026-12-22 实测过专用 Edge 无头保活：把浏览器里的 `authorization` 换成失效值后，控制台会跳转到 `cloudauth.cloud.alipay.com` 的统一登录页，无法凭已保存的 Cookie 静默换出新授权。该实验方案已移除，插件不会另起常驻无头浏览器。
 
-现在的处理是：临时断网、超时、限流不丢弃缓存，也不算登录失效；确认会话失效后立即停止无意义的轮询，并隐藏过期积分，不再保留「已过期」胶囊、旧积分缓存或登录按钮。官方用量与它互不影响，仍有 Token 用量就继续显示 Token 胶囊和用量卡。若没有官方用量，胶囊才退回中性的「积分暂不可用」。若要积分也免登录自动查询，需要蚂蚁侧提供能返回积分余额的服务账号 OpenAPI。Cookie 请求头只发给 `https://maas.antdigital.com`；浏览器状态保存在专用配置目录，和 `state.json` 一样属于本机敏感数据。
+现在的处理是：临时断网、超时、限流不丢弃缓存，也不算登录失效；确认会话失效后停止客户端无意义的自动轮询，但保留同账号上次成功查询的积分，在面板卡片和胶囊提示中明确标注缓存。左下角优先显示这份积分，同时面板照常显示独立查询的官方 Token 用量；若从未成功拿到积分，则显示中性的「积分暂不可用」。若要刷新出最新积分余额，点面板或设置页的 **重新登录**，在打开的专用浏览器窗口里完成登录；插件收到登录完成信号后会自动验证并刷新积分。AK/SK 不能替代这项授权。Cookie 请求头只发给 `https://maas.antdigital.com`；浏览器状态保存在专用配置目录，和 `state.json` 一样属于本机敏感数据。
 
 ## 密钥放哪
 
@@ -112,16 +116,16 @@ HTTP 响应只回 `LTAI…abcd` / `sk-…abcd`、`ACDK…SLq` 或蚂蚁的 `已�
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| GET | `/dsh-student-perks/state.json` | 快照（券视图 + 阿里云账户 + DeepSeek 余额 + 后台积分状态 + 官方模型用量，全部不含明文密钥或 Cookie）；客户端只把有效积分和官方用量画进同一区块 |
+| GET | `/dsh-student-perks/state.json` | 快照（券视图 + 阿里云账户 + DeepSeek 余额 + 后台积分状态 + 官方模型用量，全部不含明文密钥或 Cookie）；客户端把保留的积分缓存和官方用量画进同一区块，缓存标注暂未更新 |
 | POST | `/dsh-student-perks/refresh.json` | 已开启的阿里云、DeepSeek、后台仍配置的积分与官方模型用量各自强制刷新；关闭的余额来源跳过；面板的一个刷新按钮调用它 |
 | POST | `/dsh-student-perks/deepseek.json` | 存/清 API Key、改 baseUrl（`{"apiKey":null}` 清空） |
 | POST | `/dsh-student-perks/aliyun.json` | 存/清 AccessKey（`accessKeyId`/`accessKeySecret`/`endpoint`）或改手动券状态（`claimed`/`expiresAt`/`amount`/`link`），带 `"refresh":true` 时立刻重查 |
 | POST | `/dsh-student-perks/antmass.json` | 兼容旧配置的宿主接口：存/清后台控制台会话（`{"cookie":null}` 或空串清除），`{"refresh":true}` 强制重查；当前面板不调用、不展示此入口 |
-| POST | `/dsh-student-perks/antmass-login.json` | 兼容旧配置的宿主登录控制：`{"action":"start"}` / `{"action":"cancel"}` / `{"action":"status"}`；当前面板不调用、不展示此入口 |
+| POST | `/dsh-student-perks/antmass-login.json` | 蚂蚁 mass 登录控制：`{"action":"start"}` 打开专用登录窗口，`{"action":"cancel"}` 取消等待，`{"action":"status"}` 只读状态。面板和设置页的「重新登录」「取消登录」按钮调用此端点；快照只返回登录阶段和中性错误说明，不回传 Cookie 或浏览器里的登录数据 |
 | POST | `/dsh-student-perks/antmass-usage.json` | 存/清官方用量服务账号 AK/SK 和要统计的 `tokenIds`：`{"accessKeyId":"…","accessKeySecret":"…","tokenIds":["token-…"]}`（ID 也接受逗号／空白分隔字符串，留空会尝试通过控制台只读发现）；只更新 AK/SK 时可省略 `tokenIds`；`{"clear":true}` 或三个字段都为 null / 空会清除；传 `"refresh":true` 强制立即查询。快照只回脱敏 AK 和 Key 名称 |
-| POST | `/dsh-student-perks/prefs.json` | 保存余额显示开关：`{"balances":{"deepseek":false}}` 可只改其中一路，每个值必须是布尔值；返回更新后的完整快照。只影响显示和该路余额查询，不会清除凭据或缓存；不影响官方 Token 用量 |
+| POST | `/dsh-student-perks/prefs.json` | 保存四个独立开关：`balances` 可含 `deepseek`、`aliyun`、`antmass`、`antUsage`，可只改其中一项，每个值必须是布尔值；返回更新后的完整快照。关闭来源同时停止该来源查询，不会清除凭据或缓存；`antmass` 只控积分，`antUsage` 只控官方 Token 用量 |
 
-写请求只接受回环 Host；快照里没有明文密钥或 Cookie。缓存默认 5 分钟（`refreshMs`），阿里云、DeepSeek、后台积分与官方用量各算各的；某个接口失败时保留**同一账号**的上一轮数字，只把错误写进 `error`。蚂蚁 mass 的宿主快照仍有 `errorCode` 与 `sessionExpired`（会话确认失效时为 `true`，不包含任何 Cookie），客户端据此隐藏过期积分、停止对应自动刷新，并在有官方用量时改用 Token 胶囊。清除或更换后台 Cookie 时会立刻丢弃旧账号的积分缓存，旧 Cookie 还在路上的慢请求结果也会被丢弃，避免串号。官方用量在快照的 `antUsage` 里独立返回 `totals`、按 API Key 的 `keys`、`tokens`、查询区间和 `error`；它的错误码不会影响有效积分的显示或刷新。
+写请求只接受回环 Host；快照里没有明文密钥或 Cookie。缓存默认 5 分钟（`refreshMs`），阿里云、DeepSeek、后台积分与官方用量各算各的；某个接口失败时保留**同一账号**的上一轮数字，只把错误写进 `error`。蚂蚁 mass 的宿主快照仍有 `errorCode` 与 `sessionExpired`（会话确认失效时为 `true`，不包含任何 Cookie），客户端据此停止无意义的积分轮询、把保留的积分标为缓存并继续优先展示，同时显示重新登录入口；是否显示积分由积分开关决定，官方用量由另一个开关决定。登录等待期间客户端每 2 秒读取一次只读快照，登录成功、失败、取消或关闭面板都会停止加速轮询。清除或更换后台 Cookie 时会立刻丢弃旧账号的积分缓存，旧 Cookie 还在路上的慢请求结果也会被丢弃，避免串号。官方用量在快照的 `antUsage` 里独立返回 `totals`、按 API Key 的 `keys`、`tokens`、查询区间和 `error`；它的错误码不会影响积分缓存或积分查询。
 
 ## 配置
 
@@ -167,7 +171,7 @@ HTTP 响应只回 `LTAI…abcd` / `sk-…abcd`、`ACDK…SLq` 或蚂蚁的 `已�
   },
   "prefs": {
     "aliyunMetric": "coupon",
-    "balances": { "deepseek": true, "aliyun": true, "antmass": true }
+    "balances": { "deepseek": true, "aliyun": true, "antmass": true, "antUsage": true }
   },
   "deepseek": { "apiKey": "sk-…", "baseUrl": "", "updatedAt": 1763500000000 },
   "cache": { "at": 1763500000000, "currency": "CNY", "total": "12.34", "granted": "0.00", "toppedUp": "12.34", "available": true, "error": null }

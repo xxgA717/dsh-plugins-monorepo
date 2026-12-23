@@ -53,8 +53,8 @@
       "zh-cn": "余额查询"
       },
       "description": {
-      "en": "A persistent bottom status bar with independent switches for DeepSeek API balance, Aliyun student coupons and balances, and Antmass credits, plus official Ant Digital Token usage and the DeepSeek pricing window.",
-      "zh-cn": "在窗口底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分和 DeepSeek 计价时段；三类余额可在设置中独立开关，并展示蚂蚁数科开放平台官方 Token 用量。"
+      "en": "A persistent bottom status bar for DeepSeek API balance, Aliyun student coupons and balances, Antmass credits and official Ant Digital Token usage, plus the DeepSeek pricing window. Four independent switches control what is shown and refreshed. Last cached credits remain visible with a warning when refresh fails, and one-click re-login is available in the panel and Settings.",
+      "zh-cn": "在窗口底部常驻显示 DeepSeek API 余额、阿里云学生券与账户余额、蚂蚁 mass 积分、蚂蚁数科官方 Token 用量和 DeepSeek 计价时段；四项可在设置中独立开关，底栏优先显示积分。积分刷新失败时保留上次缓存并提示，面板和设置均支持一键重新登录。"
       },
       "category": "usage",
       "icon": "icon.svg"

@@ -6,13 +6,14 @@
  *      用 AccessKey 自动查（学生 300 元券就是其中一张 Available 的 300 元券）。
  *      AK 的来源顺序是 面板里填的 → 配置 → 环境变量 → .credentials.yaml 的 refs。
  *      没有 AK 时退回**手动记账**（勾「已领取」+ 填有效期），不联网也不报错。
- *   2. 蚂蚁 mass（AntDigital Token Plan）积分：用控制台会话 Cookie 调
+ *   2. 蚂蚁 mass（AntDigital Token Plan）积分：后台用已保存的控制台会话 Cookie 调
  *      `/onexapi/common/spi/userInfo` 找 tenantId，再读 `/credit/plan/overview`；
- *      支持面板粘贴 Cookie，或一键起专用浏览器登录后自动保存。
+ *      授权失效时保留同账号上次成功缓存并标记，供面板继续展示；旧版兼容路由仍可保存 Cookie。
  *   3. DeepSeek API 余额：`GET /user/balance` 官方接口，需要平台 API Key。
  *      Key 的来源顺序是 面板里填的 → 配置 apiKey → 环境变量 apiKeyEnv →
  *      .credentials.yaml 的 refs[credentialsRef]。
- *   4. 蚂蚁数科官方模型用量：用服务账号 AK/SK 签 OpenAPI 请求；它独立于积分 Cookie。
+ *   4. 蚂蚁数科官方模型用量：用服务账号 AK/SK 签 OpenAPI 请求；独立于积分 Cookie 和积分开关。
+ *   5. 余额与官方用量的显示开关持久化在 prefs.balances，关闭的来源跳过查询。
  *
  * 落盘只有一个文件：$DSH_HOME/student-perks/state.json（原子写）。
  * 明文 Key / AccessKey / 控制台 Cookie 只写在这个本地文件里，HTTP 响应只回脱敏提示。
@@ -363,7 +364,7 @@ export const ALIYUN_METRICS = ['coupon', 'available', 'cash', 'credit']
 
 /**
  * 面板偏好（纯展示选择，丢了也只是回到默认）。
- * @returns {{ aliyunMetric: string, balances: { deepseek: boolean, aliyun: boolean, antmass: boolean } }} 干净的偏好。
+ * @returns {{ aliyunMetric: string, balances: { deepseek: boolean, aliyun: boolean, antmass: boolean, antUsage: boolean } }} 干净的偏好。
  */
 export function sanitizePrefs(raw) {
   const source = raw !== null && typeof raw === 'object' ? raw : {}
@@ -374,6 +375,7 @@ export function sanitizePrefs(raw) {
       deepseek: typeof balances.deepseek === 'boolean' ? balances.deepseek : true,
       aliyun: typeof balances.aliyun === 'boolean' ? balances.aliyun : true,
       antmass: typeof balances.antmass === 'boolean' ? balances.antmass : true,
+      antUsage: typeof balances.antUsage === 'boolean' ? balances.antUsage : true,
     },
   }
 }
@@ -1086,7 +1088,7 @@ export function createHost(cfg, options = {}) {
     const wantDeepseek = (force === true || !dsFresh) && state.prefs.balances.deepseek
     const wantAliyun = (force === true || !alFresh) && state.prefs.balances.aliyun
     const wantAnt = (force === true || !antFresh) && state.prefs.balances.antmass
-    const wantAntUsage = antUsage.source !== null && (force === true || !antUsageFresh)
+    const wantAntUsage = state.prefs.balances.antUsage && antUsage.source !== null && (force === true || !antUsageFresh)
     if (wantDeepseek !== true && wantAliyun !== true && wantAnt !== true && wantAntUsage !== true) return snapshot(now)
 
     if (force === true && wantDeepseek === true && balance.mode === null) {
@@ -1218,7 +1220,7 @@ export function createHost(cfg, options = {}) {
 
   /**
    * 修改余额显示偏好。只改开关，不在这里发起网络请求；重新显示后由刷新逻辑补查。
-   * @param {{ balances?: { deepseek?: boolean, aliyun?: boolean, antmass?: boolean } }} patch
+   * @param {{ balances?: { deepseek?: boolean, aliyun?: boolean, antmass?: boolean, antUsage?: boolean } }} patch
    */
   const setPrefs = async (patch) => {
     if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('patch 需要对象')
@@ -1226,7 +1228,7 @@ export function createHost(cfg, options = {}) {
       if (patch.balances === null || typeof patch.balances !== 'object' || Array.isArray(patch.balances)) {
         throw new Error('balances 需要对象')
       }
-      for (const name of ['deepseek', 'aliyun', 'antmass']) {
+      for (const name of ['deepseek', 'aliyun', 'antmass', 'antUsage']) {
         if (name in patch.balances && typeof patch.balances[name] !== 'boolean') {
           throw new Error(`balances.${name} 需要布尔值`)
         }
