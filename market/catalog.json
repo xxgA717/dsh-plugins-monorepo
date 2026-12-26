@@ -5,8 +5,8 @@
     "zh-cn": "xxgA717 的 DSH 插件集"
   },
   "description": {
-    "en": "Five DeepSeek Harness plugins for usage and balance tracking, scheduled tasks, turn notifications, rich Weixin replies, and workspace defaults.",
-    "zh-cn": "收录 5 个 DeepSeek Harness 插件：余额查询、定时任务面板、任务邮件提醒、微信富文本渲染与工作区默认模型。"
+    "en": "Six DeepSeek Harness plugins for usage and balance tracking, scheduled tasks, turn notifications, rich Weixin replies, workspace defaults, and workspace skill management with on-demand translation.",
+    "zh-cn": "收录 6 个 DeepSeek Harness 插件：余额查询、定时任务面板、任务邮件提醒、微信富文本渲染、工作区默认模型与工作区技能管理。"
   },
   "categories": [
     {
@@ -109,6 +109,18 @@
       },
       "category": "configuration",
       "icon": "icon.svg"
+    },
+    {
+      "directory": "packages/dsh-workspace-skills",
+      "title": {
+        "en": "Workspace skills",
+        "zh-cn": "工作区技能管理"
+      },
+      "description": {
+        "en": "Manage workspace and user-level skills in marketplace-style tiles with notes, workspace assignment, duplicate merging, and on-demand English-to-Chinese translation.",
+        "zh-cn": "在侧栏以三列卡片管理工作区与用户级技能，支持备注、指定工作区、全局启用、移动、重复副本合并，以及按需将英文描述翻译为简体中文。"
+      },
+      "category": "productivity"
     }
   ]
 }

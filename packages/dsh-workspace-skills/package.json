@@ -1,0 +1,58 @@
+{
+  "name": "dsh-workspace-skills",
+  "version": "1.10.0",
+  "private": true,
+  "type": "module",
+  "description": "List workspace and user-level skills as marketplace-style three-column tiles showing each skill's name, note, and description, with translation controls directly on collapsed tiles, on-demand English-to-Chinese translation with a local cache, duplicate-copy merging, workspace assignment, notes, and skill moves.",
+  "author": "xxgA717",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxgA717/dsh-plugins-monorepo.git",
+    "directory": "packages/dsh-workspace-skills"
+  },
+  "homepage": "https://github.com/xxgA717/dsh-plugins-monorepo/tree/main/packages/dsh-workspace-skills#readme",
+  "bugs": {
+    "url": "https://github.com/xxgA717/dsh-plugins-monorepo/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "skills",
+    "workspace",
+    "translation"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib.js",
+    "store.js",
+    "translate.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "MIT"
+}

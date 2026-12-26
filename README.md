@@ -1,6 +1,6 @@
 # xxgA717 的 DSH 插件集
 
-这里收录我为 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 写的 5 个插件。每个插件是 `packages/` 下的独立包，仓库根目录的 `index.json` 是一份可直接添加给 DSH 插件市场的 format-1 索引。
+这里收录我为 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 写的 6 个插件。每个插件是 `packages/` 下的独立包，仓库根目录的 `index.json` 是一份可直接添加给 DSH 插件市场的 format-1 索引。
 
 ## 收录的插件
 
@@ -11,6 +11,7 @@
 | 任务邮件提醒 | `@local/dsh-task-mail-notifier` | 通知提醒 | 会话回合结束时用 SMTP 发邮件到手机；侧边栏同时管理邮件提醒、IM 会话免打扰、完成语音和发信邮箱 |
 | 微信富文本渲染 | `@local/dsh-weixin-rich` | 消息增强 | 把微信回答中的 LaTeX、表格和代码块渲染为适合手机阅读的 PNG，并保留 Unicode 纯文本兜底 |
 | 工作区默认模型 | `dsh-workspace-model-defaults` | 配置增强 | 每个工作区独立设置新会话的默认模型与推理等级，也可调整全局默认 |
+| 工作区技能管理 | `dsh-workspace-skills` | 效率工具 | 在侧栏以三列卡片展示并管理工作区与用户级技能：备注、工作区分配、全局开关、移动、重复副本合并，以及按需英译中并缓存译文 |
 
 各插件的配置、权限、数据位置和已知边界见对应包内的 README。
 
@@ -19,6 +20,8 @@
 如果对方的电脑访问 GitHub 不稳定，**不要让对方添加下面的 Git 索引源，也不要把本机的 `127.0.0.1` 镜像地址发给对方**。发这个文件即可：
 
 在仓库的 [Releases](https://github.com/xxgA717/dsh-plugins-monorepo/releases) 下载附件 `dsh-plugins-offline-v1.0.0.tgz`（约 197 KiB，内含目录和 5 个插件的 npm 包）。它是普通附件，传到另一台电脑后即可使用，不依赖发送方的 DSH 进程、本机镜像或 GitHub 网络。
+
+> 离线附件按发布版本冻结：`v1.0.0` 是加入「工作区技能管理」之前的历史包，仍含当时的 5 个插件。在线 Git 市场索引已包含第 6 个插件；下面的离线包操作说明与校验值仅对应 `v1.0.0`。
 
 1. 确认对方已经在 DSH 中使用可视化插件市场 `dshmarket`（本项目验证版本为 **1.88.6**）。
 2. 打开 **插件市场 → 设置 → 插件目录**，点击 **导入离线包**，选择上面这个 `.tgz` 文件。成功后应显示 **「已导入，共 5 个插件」**，目录列表中会出现「xxgA717 的 DSH 插件集 · 离线包」。
@@ -59,6 +62,7 @@ git+https://github.com/xxgA717/dsh-plugins-monorepo.git
 - **定时任务面板**：主要面向 Windows；创建、修改和删除计划任务需要相应系统权限。
 - **任务邮件提醒**：装好后在侧边栏「任务提醒」里填写发信邮箱和 SMTP 授权码。授权码只保存在本机 DSH 数据目录，不进仓库；如果不使用，请在邮箱或插件面板停用提醒。
 - **微信富文本渲染**：供 `@xmanrui/dsh-im` 的微信通道使用，首次启用会按自身逻辑给本机已安装的 dsh-im 打补丁，详情见该包 README。普通网页对话不经过这条通道。
+- **工作区技能管理**：安装后从侧栏「技能」进入，设置与译文缓存只保存在本机 DSH profile。英文描述默认不翻译，只有点击「翻译」或「翻译全部」时才匿名请求 Bing 翻译服务；原始 `SKILL.md` 不会被改写，翻译失败不影响技能管理。
 
 ## 仓库结构
 
@@ -71,7 +75,8 @@ git+https://github.com/xxgA717/dsh-plugins-monorepo.git
 │  ├─ dsh-task-board/
 │  ├─ dsh-task-mail-notifier/
 │  ├─ dsh-weixin-rich/
-│  └─ dsh-workspace-model-defaults/
+│  ├─ dsh-workspace-model-defaults/
+│  └─ dsh-workspace-skills/
 ├─ scripts/build-index.mjs    # 读取包清单和提交信息，生成 index.json
 ├─ scripts/build-offline-bundle.mjs # 生成可直接导入 dshmarket 的离线包
 ├─ scripts/check-index.mjs    # 不依赖第三方包的仓库与索引自检
